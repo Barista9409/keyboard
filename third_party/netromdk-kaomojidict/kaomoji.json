@@ -1,0 +1,2421 @@
+{
+  "locales": [
+    "en",
+    "da"
+  ],
+  "description": {
+    "en": "Kaomoji dictionary",
+    "da": "Kaomoji-ordbog"
+  },
+  "version": 10,
+  "kaomoji": {
+    "( •̯́ ₃ •̯̀)": {
+      "en": [
+        "angel",
+        "guilty",
+        "hide",
+        "hiding",
+        "innocent",
+        "kiss",
+        "mwah",
+        "notme",
+        "peek",
+        "pout",
+        "pure",
+        "swear"
+      ],
+      "da": [
+        "blik",
+        "engel",
+        "kig",
+        "kys",
+        "prutte",
+        "skyldfri",
+        "smæk",
+        "uskyldig"
+      ]
+    },
+    "┬┴┬┴┤･ω･)": {
+      "*": [
+        "peek"
+      ],
+      "en": [
+        "brb",
+        "hello",
+        "hey",
+        "hi",
+        "hide",
+        "hiding",
+        "lurker",
+        "lurking",
+        "peekaboo",
+        "peep",
+        "shy",
+        "spy",
+        "spying",
+        "sus",
+        "watching"
+      ],
+      "da": [
+        "gemmeleg",
+        "genert",
+        "halløjsa",
+        "hej",
+        "hejsa",
+        "kigger",
+        "lurer",
+        "sky",
+        "sniger",
+        "spion",
+        "tittebøh",
+        "titter"
+      ]
+    },
+    "┬┴┬┴┤дﾟ)": {
+      "en": [
+        "curious",
+        "hide",
+        "hiding",
+        "lurker",
+        "lurking",
+        "nosy",
+        "observing",
+        "peek",
+        "peeking",
+        "shy",
+        "spying",
+        "sus",
+        "suspicious",
+        "watching"
+      ],
+      "da": [
+        "genert",
+        "kigger",
+        "lurer",
+        "mistænkelig",
+        "nysgerrig",
+        "sky",
+        "spion",
+        "spionerer",
+        "titter"
+      ]
+    },
+    "(ᵔ ᗜ ᵔ)": {
+      "en": [
+        "cheerful",
+        "giggle",
+        "happy",
+        "joy",
+        "woohoo",
+        "yay"
+      ],
+      "da": [
+        "fnis",
+        "glad",
+        "glæde",
+        "grin",
+        "grine",
+        "jubi",
+        "juhu",
+        "munter"
+      ]
+    },
+    "(•‿•)": {
+      "en": [
+        "cute",
+        "happy",
+        "smile"
+      ],
+      "da": [
+        "glad",
+        "smil",
+        "sød"
+      ]
+    },
+    "(•‿•✿)": {
+      "en": [
+        "cute",
+        "flower",
+        "happy",
+        "smile",
+        "sweet"
+      ],
+      "da": [
+        "blomst",
+        "glad",
+        "smil",
+        "sød"
+      ]
+    },
+    "(🖤‿🖤)": {
+      "en": [
+        "aww",
+        "crush",
+        "heart",
+        "love",
+        "luv",
+        "nice",
+        "noice",
+        "obsessed",
+        "smitten",
+        "sweet"
+      ],
+      "da": [
+        "betaget",
+        "beundrer",
+        "dejligt",
+        "forelsket",
+        "hjerte",
+        "kærlighed",
+        "sød"
+      ]
+    },
+    "(っ˶ ˘ ᵕ˘)ˆᵕ ˆ˶ς)": {
+      "en": [
+        "cuddle",
+        "hug",
+        "kiss",
+        "love",
+        "luv",
+        "mwah"
+      ],
+      "da": [
+        "kram",
+        "kys",
+        "kærlighed",
+        "putte"
+      ]
+    },
+    "(っ´  `) ˙◠˙ ς)": {
+      "*": [
+        "patpat"
+      ],
+      "en": [
+        "bouh",
+        "comfort",
+        "cuddle",
+        "hug",
+        "sorry",
+        "there"
+      ],
+      "da": [
+        "kram",
+        "omsorg",
+        "træls",
+        "trøst"
+      ]
+    },
+    "(づ｡◕‿‿◕｡)づ": {
+      "en": [
+        "cuddle",
+        "embrace",
+        "gimme",
+        "hug",
+        "love",
+        "luv",
+        "mine",
+        "snuggle"
+      ],
+      "da": [
+        "kram",
+        "kærlighed",
+        "min",
+        "omfavn",
+        "putte"
+      ]
+    },
+    "(づ￣ ³￣)づ": {
+      "en": [
+        "cuddle",
+        "embrace",
+        "hug",
+        "kiss",
+        "love",
+        "luv",
+        "mwah",
+        "snuggle"
+      ],
+      "da": [
+        "kram",
+        "kys",
+        "kærlighed",
+        "omfavn",
+        "putte"
+      ]
+    },
+    "٩(^ᗜ^ )و ´-": {
+      "en": [
+        "celebrate",
+        "dance",
+        "happy",
+        "woohoo",
+        "yay",
+        "yeah"
+      ],
+      "da": [
+        "dans",
+        "fejre",
+        "fest",
+        "glad",
+        "jubi",
+        "juhu"
+      ]
+    },
+    "( • ᴗ - ) ✧": {
+      "*": [
+        "ok",
+        "okay"
+      ],
+      "en": [
+        "gotcha",
+        "hihi",
+        "oki",
+        "wink"
+      ],
+      "da": [
+        "blink"
+      ]
+    },
+    "(๑>؂•̀๑)": {
+      "*": [
+        "hehe",
+        "ok",
+        "okay"
+      ],
+      "en": [
+        "gotcha",
+        "joking",
+        "naughty",
+        "ofc",
+        "oki",
+        "playful",
+        "teehee",
+        "wink"
+      ],
+      "da": [
+        "blink",
+        "fræk",
+        "legesyge",
+        "selvfølgelig",
+        "sjov"
+      ]
+    },
+    "(◞‸◟)": {
+      "*": [
+        "træt"
+      ],
+      "en": [
+        "depressed",
+        "despair",
+        "exhausted",
+        "lonely",
+        "meh",
+        "mood",
+        "sad",
+        "sigh"
+      ],
+      "da": [
+        "depri",
+        "deprimeret",
+        "ensom",
+        "fortvivlelse",
+        "suk",
+        "trist"
+      ]
+    },
+    "(╥﹏╥)": {
+      "en": [
+        "cry",
+        "crying",
+        "sad",
+        "sob",
+        "sobbing",
+        "tears",
+        "waaa",
+        "wah",
+        "weeping"
+      ],
+      "da": [
+        "gråd",
+        "græder",
+        "hulk",
+        "snøft",
+        "trist",
+        "tud",
+        "tuder",
+        "tårer"
+      ]
+    },
+    "(ಥ﹏ಥ)": {
+      "en": [
+        "cry",
+        "sad",
+        "sob",
+        "sobbing",
+        "waaah",
+        "wah",
+        "weep"
+      ],
+      "da": [
+        "gråd",
+        "grædende",
+        "græder",
+        "hulk",
+        "hulkende",
+        "snøft",
+        "trist",
+        "tuder"
+      ]
+    },
+    "(；д；)": {
+      "*": [
+        "omg"
+      ],
+      "en": [
+        "cry",
+        "nooo",
+        "sad",
+        "sob",
+        "tears",
+        "weep"
+      ],
+      "da": [
+        "gråd",
+        "græder",
+        "hulk",
+        "neeej",
+        "trist",
+        "tårer"
+      ]
+    },
+    "(·•᷄‎ࡇ•᷅ )": {
+      "*": [
+        "sorry"
+      ],
+      "en": [
+        "ah",
+        "but",
+        "help",
+        "please",
+        "pls",
+        "sad"
+      ],
+      "da": [
+        "hjælp",
+        "men",
+        "trist",
+        "undskyld"
+      ]
+    },
+    "(꒪ᗜ꒪ ‧̣̥̇)ʱªʱªʱª": {
+      "*": [
+        "haha"
+      ],
+      "en": [
+        "ahaha",
+        "awkward",
+        "bashful",
+        "busted",
+        "caught",
+        "cringe",
+        "derp",
+        "eep",
+        "embarrassed",
+        "flustered",
+        "fufu",
+        "giggle",
+        "hehe",
+        "nervous",
+        "oops",
+        "sheepish",
+        "shy",
+        "silly",
+        "sweat",
+        "sweatdrop",
+        "uhoh",
+        "welp",
+        "whoops",
+        "yikes"
+      ],
+      "da": [
+        "akavet",
+        "flov",
+        "fnis",
+        "genert",
+        "hovsa",
+        "nervøs",
+        "tihi",
+        "uha",
+        "ups"
+      ]
+    },
+    "(꒪ᗜ꒪ ‧̣̥̇)": {
+      "*": [
+        "cringe",
+        "hehe",
+        "mood",
+        "oof",
+        "same",
+        "sus"
+      ],
+      "en": [
+        "awkward",
+        "busted",
+        "caught",
+        "derp",
+        "goober",
+        "oops",
+        "sweat",
+        "teehee",
+        "welp",
+        "yikes"
+      ],
+      "da": [
+        "afsløret",
+        "akavet",
+        "fjollet",
+        "flov",
+        "hovsa",
+        "nå",
+        "tihi",
+        "uha",
+        "ups",
+        "øhm"
+      ]
+    },
+    "((((；ﾟ□ﾟ))))": {
+      "*": [
+        "aaa",
+        "aaaa",
+        "aaah",
+        "wtf"
+      ],
+      "en": [
+        "afraid",
+        "anxious",
+        "eek",
+        "eep",
+        "fear",
+        "frightened",
+        "gah",
+        "gasp",
+        "gulp",
+        "nervous",
+        "ohno",
+        "ohnoes",
+        "panic",
+        "panicking",
+        "scared",
+        "shocked",
+        "startled",
+        "terrified",
+        "terror",
+        "yikes"
+      ],
+      "da": [
+        "argh",
+        "bange",
+        "chokeret",
+        "forfærdet",
+        "forskrækket",
+        "frygt",
+        "gisp",
+        "ih",
+        "iiiih",
+        "nervøs",
+        "panik",
+        "ræd",
+        "skræmt",
+        "synk",
+        "uha",
+        "åhnej",
+        "ængstelig"
+      ]
+    },
+    "(ㅅ´ ˘ `)": {
+      "*": [
+        "please"
+      ],
+      "en": [
+        "help",
+        "pls",
+        "thanks",
+        "ty"
+      ],
+      "da": [
+        "hjælp",
+        "høflig",
+        "tak"
+      ]
+    },
+    "ദ്ദി(˃ ᵕ ˂ ദ്ദി)": {
+      "en": [
+        "amazing",
+        "cool",
+        "deal",
+        "gg",
+        "gotcha",
+        "nice",
+        "noice",
+        "success"
+      ],
+      "da": [
+        "aftale",
+        "fantastisk",
+        "fedt",
+        "flot",
+        "succes"
+      ]
+    },
+    "ദ്ദി(ᵔᗜᵔ)": {
+      "en": [
+        "amazing",
+        "cool",
+        "deal",
+        "gotcha",
+        "nice",
+        "noice",
+        "np",
+        "success",
+        "welcome",
+        "yes",
+        "yw"
+      ],
+      "da": [
+        "dejligt",
+        "fantastisk",
+        "fedt",
+        "flot",
+        "ja",
+        "selvtak",
+        "succes"
+      ]
+    },
+    "(≖_≖ )NO": {
+      "en": [
+        "no",
+        "nop",
+        "nope"
+      ],
+      "da": [
+        "nej"
+      ]
+    },
+    "( ＾◡＾)っ NO": {
+      "en": [
+        "no",
+        "nop",
+        "nope"
+      ],
+      "da": [
+        "nej"
+      ]
+    },
+    "ヾ(๑╹◡╹)ﾉ🔪": {
+      "en": [
+        "defiant",
+        "knife",
+        "no",
+        "nop",
+        "nope",
+        "ready",
+        "violence"
+      ],
+      "da": [
+        "klar",
+        "kniv",
+        "nej",
+        "prøv",
+        "trodsig"
+      ]
+    },
+    "(っ'-')╮=͟͟͞🍋)`-' )": {
+      "en": [
+        "enough",
+        "hush",
+        "lemon",
+        "quiet",
+        "shhh",
+        "shutup",
+        "silence"
+      ],
+      "da": [
+        "citron",
+        "kæft",
+        "nok",
+        "psst",
+        "rolig",
+        "stille"
+      ]
+    },
+    "(っ'-')╮ =͟͟͞͞🖳": {
+      "*": [
+        "computer",
+        "pc",
+        "stop"
+      ],
+      "en": [
+        "break",
+        "done",
+        "enough",
+        "stawp",
+        "work",
+        "working"
+      ],
+      "da": [
+        "arbejde",
+        "færdig",
+        "nok",
+        "pause"
+      ]
+    },
+    "(╯°□°)╯︵┻━┻": {
+      "*": [
+        "argh",
+        "flip",
+        "grr"
+      ],
+      "en": [
+        "agh",
+        "angry",
+        "cope",
+        "crazy",
+        "dammit",
+        "damnit",
+        "ffs",
+        "frustrated",
+        "gah",
+        "godamnit",
+        "goddammit",
+        "mad",
+        "rage",
+        "ragequit",
+        "salty",
+        "seethe",
+        "tableflip",
+        "tilted",
+        "triggered",
+        "ugh",
+        "wild",
+        "wtf"
+      ],
+      "da": [
+        "bordkast",
+        "frustreret",
+        "pis",
+        "pokker",
+        "raseri",
+        "sgu",
+        "skør",
+        "sur",
+        "træls",
+        "vild",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ɹǝʌǝʇɐɥʍ": {
+      "*": [
+        "flip",
+        "rage",
+        "tableflip"
+      ],
+      "en": [
+        "agh",
+        "angry",
+        "frustrated",
+        "ugh",
+        "whatever"
+      ],
+      "da": [
+        "frustreret",
+        "pis",
+        "pyt",
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵dol$oɹɔᴉW": {
+      "*": [
+        "flip",
+        "microslop",
+        "microsoft"
+      ],
+      "en": [
+        "angry",
+        "clanker",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ ɐʇǝW": {
+      "*": [
+        "facebook",
+        "fb",
+        "flip",
+        "meta"
+      ],
+      "en": [
+        "angry",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ ʞooqǝɔɐɟ": {
+      "*": [
+        "facebook",
+        "fb",
+        "flip",
+        "meta"
+      ],
+      "en": [
+        "angry",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ ɯɐɹƃɐʇsuI": {
+      "*": [
+        "flip",
+        "ig",
+        "insta",
+        "instagram",
+        "meta"
+      ],
+      "en": [
+        "angry",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ I∀uǝdO": {
+      "*": [
+        "flip",
+        "openai"
+      ],
+      "en": [
+        "angry",
+        "clanker",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ ɔᴉdoɹɥʇu∀sᴉɯ": {
+      "*": [
+        "anthropic",
+        "flip",
+        "misanthropic"
+      ],
+      "en": [
+        "angry",
+        "clanker",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ I∀ǝpnɐlƆ": {
+      "*": [
+        "claudeai",
+        "flip"
+      ],
+      "en": [
+        "angry",
+        "clanker",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(╯°□°)╯︵ ǝpoƆ ǝpnɐlƆ": {
+      "*": [
+        "claude",
+        "claudecode",
+        "flip"
+      ],
+      "en": [
+        "angry",
+        "clanker",
+        "mad"
+      ],
+      "da": [
+        "raseri",
+        "vred"
+      ]
+    },
+    "(｀皿´)": {
+      "*": [
+        "argh",
+        "grr"
+      ],
+      "en": [
+        "agh",
+        "angry",
+        "annoyed",
+        "dammit",
+        "damnit",
+        "ffs",
+        "frustrated",
+        "gah",
+        "godamnit",
+        "goddammit",
+        "grumpy",
+        "irritated",
+        "mad",
+        "pissed",
+        "salty"
+      ],
+      "da": [
+        "frustreret",
+        "gnaven",
+        "irriteret",
+        "sur",
+        "vred",
+        "ærgerlig"
+      ]
+    },
+    "⁽⁽(੭ꐦ •̀Д•́ )੭*⁾⁾": {
+      "*": [
+        "grr",
+        "wtf"
+      ],
+      "en": [
+        "angry",
+        "fight",
+        "furious",
+        "mad",
+        "rage",
+        "ready"
+      ],
+      "da": [
+        "kamp",
+        "klar",
+        "kom",
+        "rasende",
+        "sur",
+        "vred"
+      ]
+    },
+    "(⃔ *`꒳´ * )⃕↝": {
+      "*": [
+        "hehe",
+        "hehehe"
+      ],
+      "en": [
+        "chaos",
+        "goblin",
+        "gremlin",
+        "menace",
+        "mischief",
+        "mwhaha",
+        "oops",
+        "scheming"
+      ],
+      "da": [
+        "ballade",
+        "ballademager",
+        "drillepind",
+        "kaos",
+        "trold",
+        "udspekuleret",
+        "ups"
+      ]
+    },
+    "(｀∀´)": {
+      "*": [
+        "mwhaha",
+        "smug"
+      ],
+      "en": [
+        "evil",
+        "hehehe",
+        "plotting",
+        "scheming",
+        "sinister",
+        "villain",
+        "wicked"
+      ],
+      "da": [
+        "høhø",
+        "ond",
+        "ondskabsfuld",
+        "planlægger",
+        "udspekuleret",
+        "uhyggelig"
+      ]
+    },
+    "ᵖˢˢˢˢᵀ( ﾟ∀(・－・)": {
+      "*": [
+        "gremlin",
+        "psst"
+      ],
+      "en": [
+        "creepy",
+        "drama",
+        "gossip",
+        "lurk",
+        "lurking",
+        "oi",
+        "peek",
+        "plotting",
+        "secret",
+        "sup",
+        "tea",
+        "watching",
+        "yo"
+      ],
+      "da": [
+        "hemmelig",
+        "hvisk",
+        "lumsk",
+        "lur",
+        "lurer",
+        "lusker",
+        "mistænkelig",
+        "sladder",
+        "snager",
+        "stirrer",
+        "uhyggelig"
+      ]
+    },
+    "¯╲_(ツ)_╱¯": {
+      "*": [
+        "shrug",
+        "shrugging"
+      ],
+      "en": [
+        "dunno",
+        "sure",
+        "whatever"
+      ],
+      "da": [
+        "ligemeget",
+        "sikkert",
+        "vedikke"
+      ]
+    },
+    "¯╲_(⊙_⊙)_╱¯": {
+      "*": [
+        "shrug"
+      ],
+      "en": [
+        "confused",
+        "sure",
+        "whatever"
+      ],
+      "da": [
+        "forvirret",
+        "ligemeget",
+        "sikkert"
+      ]
+    },
+    "( ╹ -╹)?": {
+      "en": [
+        "confused",
+        "eh",
+        "huh",
+        "surprised",
+        "wha",
+        "what",
+        "whut"
+      ],
+      "da": [
+        "chokeret",
+        "forvirret",
+        "hvad",
+        "overrasket"
+      ]
+    },
+    "(•̀ᴗ•́)و": {
+      "*": [
+        "cool"
+      ],
+      "en": [
+        "determined",
+        "motivated",
+        "pumped",
+        "spirit",
+        "yes"
+      ],
+      "da": [
+        "beslutsom",
+        "fedt",
+        "ja",
+        "motiveret",
+        "pumpet",
+        "sej",
+        "ånd"
+      ]
+    },
+    "(ง •̀_•́)ง": {
+      "en": [
+        "determined",
+        "fight",
+        "motivated",
+        "pumped",
+        "spirit"
+      ],
+      "da": [
+        "beslutsom",
+        "kæmp",
+        "motiveret",
+        "pumpet",
+        "ånd"
+      ]
+    },
+    "✌︎(ᵔᗜᵔ)✌︎": {
+      "*": [
+        "gg"
+      ],
+      "en": [
+        "peace",
+        "success",
+        "victory",
+        "win",
+        "winner"
+      ],
+      "da": [
+        "fred",
+        "klart",
+        "sejr",
+        "succes",
+        "vind",
+        "vinder"
+      ]
+    },
+    "ヽ(￣д￣;)ノ": {
+      "en": [
+        "helpless",
+        "ohno",
+        "ohnoes",
+        "panic",
+        "worried",
+        "yikes"
+      ],
+      "da": [
+        "bekymret",
+        "hjælpeløs",
+        "panik",
+        "uha"
+      ]
+    },
+    "(；一_一)": {
+      "en": [
+        "bruh",
+        "done",
+        "exhausted",
+        "mood",
+        "overit",
+        "resigned",
+        "sigh",
+        "tired",
+        "ugh"
+      ],
+      "da": [
+        "resigneret",
+        "suk",
+        "træt",
+        "udmattet"
+      ]
+    },
+    "(－‸ლ)": {
+      "*": [
+        "facepalm"
+      ],
+      "en": [
+        "bruh",
+        "dammit",
+        "damnit",
+        "disappointed",
+        "ffs",
+        "goddammit",
+        "goddamnit",
+        "really",
+        "seriously",
+        "sigh",
+        "ugh",
+        "why",
+        "yikes"
+      ],
+      "da": [
+        "pokker",
+        "seriøst",
+        "skuffet",
+        "suk",
+        "uha",
+        "virkelig"
+      ]
+    },
+    "(ᵕ – ⌓ – )": {
+      "*": [
+        "gn"
+      ],
+      "en": [
+        "drowsy",
+        "goodnight",
+        "sleep",
+        "sleepy",
+        "tired",
+        "yawn"
+      ],
+      "da": [
+        "døsig",
+        "gab",
+        "godnat",
+        "sove",
+        "søvnig",
+        "træt"
+      ]
+    },
+    "/ᐠ - ˕ -マ ᶻ 𝗓 𐰁": {
+      "*": [
+        "gn",
+        "zzz"
+      ],
+      "en": [
+        "drowsy",
+        "goodnight",
+        "sleep",
+        "sleepy",
+        "tired",
+        "yawn"
+      ],
+      "da": [
+        "døsig",
+        "gab",
+        "godnat",
+        "sove",
+        "søvnig",
+        "træt"
+      ]
+    },
+    "ʕっ•ᴥ•ʔっ": {
+      "en": [
+        "bear",
+        "cute",
+        "fluffy",
+        "hug"
+      ],
+      "da": [
+        "bjørn",
+        "kram",
+        "sød"
+      ]
+    },
+    "₍^. .^₎⟆": {
+      "*": [
+        "kitty"
+      ],
+      "en": [
+        "cat",
+        "cute",
+        "peek",
+        "peekaboo",
+        "peeking",
+        "sneaky",
+        "watching"
+      ],
+      "da": [
+        "kat",
+        "kattekilling",
+        "kig",
+        "lurer",
+        "mis",
+        "smugkig",
+        "sniger",
+        "sød",
+        "tittebøh"
+      ]
+    },
+    "ฅ^>⩊<^ฅ": {
+      "*": [
+        "neko"
+      ],
+      "en": [
+        "cat",
+        "cute",
+        "hello",
+        "hey",
+        "hi"
+      ],
+      "da": [
+        "hej",
+        "hejsa",
+        "kat",
+        "sød"
+      ]
+    },
+    "ᓚᘏᗢ": {
+      "*": [
+        "kitty"
+      ],
+      "en": [
+        "cat",
+        "cute",
+        "sitting"
+      ],
+      "da": [
+        "kat",
+        "kattekilling",
+        "mis",
+        "sidde",
+        "sød"
+      ]
+    },
+    "ᕙ(  •̀ ᗜ •́  )ᕗ": {
+      "en": [
+        "determined",
+        "fight",
+        "gotcha",
+        "pumped",
+        "spirit",
+        "strong",
+        "victory"
+      ],
+      "da": [
+        "beslutsom",
+        "kamp",
+        "klar",
+        "kæmpe",
+        "pumpet",
+        "sejr",
+        "stærk",
+        "ånd"
+      ]
+    },
+    "ಠ_ಠ": {
+      "en": [
+        "disappointed",
+        "disapproval",
+        "disgusted",
+        "ew",
+        "gross",
+        "hmm",
+        "ick",
+        "judging",
+        "really",
+        "right",
+        "skeptical",
+        "sure",
+        "whatever"
+      ],
+      "da": [
+        "adr",
+        "dømmende",
+        "føj",
+        "klamt",
+        "ligemeget",
+        "misbilligelse",
+        "seriøst",
+        "skeptisk",
+        "skuffet",
+        "ulækker"
+      ]
+    },
+    "(ㆆ_ㆆ)": {
+      "en": [
+        "disappointed",
+        "disapproval",
+        "hmm",
+        "judging",
+        "right",
+        "skeptical",
+        "sure",
+        "whatever"
+      ],
+      "da": [
+        "dømmende",
+        "ligemeget",
+        "misbilligelse",
+        "skeptisk",
+        "skuffet"
+      ]
+    },
+    "(⚆_⚆)": {
+      "en": [
+        "eyeroll",
+        "eyes",
+        "hmm",
+        "lurking",
+        "skeptical",
+        "spying",
+        "sure",
+        "unsure"
+      ],
+      "da": [
+        "luske",
+        "skeptisk",
+        "spionerer",
+        "usikker"
+      ]
+    },
+    "(˵ ¬ᴗ¬˵)": {
+      "*": [
+        "flirt",
+        "hehe",
+        "hehehe",
+        "smug"
+      ],
+      "en": [
+        "cheeky",
+        "cocky",
+        "confident",
+        "gotcha",
+        "gotem",
+        "smirk",
+        "teehee"
+      ],
+      "da": [
+        "fræk",
+        "grin",
+        "høhø",
+        "kæphøj",
+        "selvsikker",
+        "selvtilfreds"
+      ]
+    },
+    "𓁹‿𓁹 ʰᵉʰ⋅": {
+      "*": [
+        "ehehe",
+        "heh",
+        "hehe",
+        "hehehe"
+      ],
+      "en": [
+        "cheeky",
+        "confident",
+        "cunning",
+        "gotcha",
+        "gotem",
+        "gremlin",
+        "lurk",
+        "ominous",
+        "peep",
+        "smirk",
+        "smug",
+        "teehee",
+        "watching"
+      ],
+      "da": [
+        "fræk",
+        "grin",
+        "høhø",
+        "selvsikker",
+        "selvtilfreds"
+      ]
+    },
+    "(─.─||)": {
+      "*": [
+        "facepalm"
+      ],
+      "en": [
+        "disappointed",
+        "resigned",
+        "sigh",
+        "speechless"
+      ],
+      "da": [
+        "målløs",
+        "resigneret",
+        "skuffet",
+        "suk"
+      ]
+    },
+    "щ(ºДºщ)": {
+      "en": [
+        "honestly",
+        "shock",
+        "surprise",
+        "what",
+        "wtaf",
+        "wtf"
+      ],
+      "da": [
+        "chok",
+        "hvad",
+        "neeej",
+        "overraskelse"
+      ]
+    },
+    "(⊙_☉)": {
+      "*": [
+        "mindblown",
+        "wow"
+      ],
+      "en": [
+        "amazed",
+        "crazy",
+        "holyshit",
+        "impressed",
+        "whoa",
+        "woah"
+      ],
+      "da": [
+        "forbløffet",
+        "imponeret",
+        "sygt",
+        "vanvittigt",
+        "vildt"
+      ]
+    },
+    "┬─┬ノ(º_ºノ)": {
+      "en": [
+        "calm",
+        "fix",
+        "noflip",
+        "putback",
+        "table"
+      ],
+      "da": [
+        "bord",
+        "fiks",
+        "fikse",
+        "ret",
+        "rette",
+        "rolig",
+        "tilbage"
+      ]
+    },
+    "(╮°-°)╮": {
+      "*": [
+        "meh",
+        "nonchalant",
+        "shrug",
+        "shrugging"
+      ],
+      "en": [
+        "bored",
+        "damn",
+        "darn",
+        "fine",
+        "indifferent",
+        "resigned",
+        "tired",
+        "whatever"
+      ],
+      "da": [
+        "fint",
+        "ligeglad",
+        "ligemeget",
+        "resigneret",
+        "træt"
+      ]
+    },
+    "(つ╥﹏╥)つ": {
+      "en": [
+        "comfort",
+        "embrace",
+        "hug",
+        "please",
+        "pls",
+        "snuggle",
+        "support"
+      ],
+      "da": [
+        "kram",
+        "omfavn",
+        "putte",
+        "støtte",
+        "trøst",
+        "trøster"
+      ]
+    },
+    "( ≖ᴗ≖)⊃࿐⋆°.☾⋆.ೃ࿔*:⋆": {
+      "en": [
+        "bruja",
+        "glitter",
+        "magic",
+        "miracle",
+        "sparkles",
+        "witch"
+      ],
+      "da": [
+        "glitrer",
+        "heks",
+        "magi",
+        "magisk",
+        "mirakel"
+      ]
+    },
+    "٩( ᐖ )人( ᐛ )و": {
+      "*": [
+        "highfive"
+      ],
+      "en": [
+        "done",
+        "gg",
+        "win"
+      ],
+      "da": [
+        "fejre",
+        "fejrer",
+        "vind"
+      ]
+    },
+    "ꉂ(˵˃ ᗜ ˂˵)": {
+      "*": [
+        "haha",
+        "lol"
+      ],
+      "en": [
+        "giggle",
+        "laugh"
+      ],
+      "da": [
+        "grin",
+        "grine"
+      ]
+    },
+    "˚₊·—̳͟͞͞ᕕ( ᐛ )ᕗ": {
+      "*": [
+        "nyoom",
+        "zap",
+        "zoom"
+      ],
+      "en": [
+        "asap",
+        "bye",
+        "dash",
+        "escape",
+        "fast",
+        "flee",
+        "omw",
+        "run",
+        "rush",
+        "scurry",
+        "skedaddle",
+        "sprint",
+        "wheee",
+        "whoosh",
+        "yeet"
+      ],
+      "da": [
+        "afsted",
+        "farvel",
+        "flygt",
+        "flygter",
+        "hejhej",
+        "kommer",
+        "løb",
+        "løber",
+        "skynder",
+        "smutter",
+        "spurter",
+        "suser"
+      ]
+    },
+    "(；￣Д￣)": {
+      "en": [
+        "awkward",
+        "doh",
+        "embarrassed",
+        "nervous",
+        "phew",
+        "sweat",
+        "ugh"
+      ],
+      "da": [
+        "akavet",
+        "flov",
+        "nervøs",
+        "puha",
+        "pyha",
+        "sved",
+        "uha",
+        "øj"
+      ]
+    },
+    "₍₍⚞(⸝⸝>⸝⸝<⸝⸝)⚟⁾⁾": {
+      "en": [
+        "aaa",
+        "aaaa",
+        "blush",
+        "doh",
+        "eep",
+        "embarrassed",
+        "flustered",
+        "nervous",
+        "shy",
+        "ugh"
+      ],
+      "da": [
+        "flov",
+        "genert",
+        "ih",
+        "iih",
+        "pinligt",
+        "rødme",
+        "rødmer"
+      ]
+    },
+    "ヾ(･ω･*)": {
+      "en": [
+        "bye",
+        "goodbye",
+        "greetings",
+        "hello",
+        "hey",
+        "hi",
+        "hiya",
+        "wave"
+      ],
+      "da": [
+        "farvel",
+        "hallo",
+        "halløjsa",
+        "hej",
+        "hejsa",
+        "hilsen",
+        "vinke",
+        "vinker"
+      ]
+    },
+    "ヽ(^o^)丿": {
+      "en": [
+        "cheer",
+        "hello",
+        "hey",
+        "hi",
+        "joy",
+        "wave",
+        "woohoo",
+        "yay"
+      ],
+      "da": [
+        "glæde",
+        "halløjsa",
+        "hej",
+        "hejsa",
+        "jubel",
+        "juble",
+        "vinke"
+      ]
+    },
+    "(ﾉ´ｰ`)ﾉ": {
+      "en": [
+        "anyway",
+        "carefree",
+        "meh",
+        "whatever"
+      ],
+      "da": [
+        "bekymringsløs",
+        "ligeglad",
+        "pyt",
+        "vinke"
+      ]
+    },
+    "◕⩊◕": {
+      "*": [
+        "hehe",
+        "hihi"
+      ],
+      "en": [
+        "curious",
+        "hey",
+        "interested",
+        "playful",
+        "wink"
+      ],
+      "da": [
+        "blink",
+        "hejsa",
+        "interesseret",
+        "legesyg",
+        "nysgerrig"
+      ]
+    },
+    "(⚈⚈)": {
+      "*": [
+        "hmm",
+        "oh"
+      ],
+      "en": [
+        "detection",
+        "eyes",
+        "hey",
+        "interested",
+        "look",
+        "looking",
+        "lurking",
+        "peek",
+        "perv",
+        "pervy",
+        "playful",
+        "see",
+        "so",
+        "stalk"
+      ],
+      "da": [
+        "hejsa",
+        "interesseret",
+        "kig",
+        "legesyg",
+        "nysgerrig",
+        "nå",
+        "se",
+        "øjne"
+      ]
+    },
+    "(˶ᵔ ᵕ ᵔ˶)": {
+      "*": [
+        "aww"
+      ],
+      "en": [
+        "adorable",
+        "blush",
+        "content",
+        "cute",
+        "happy",
+        "smile",
+        "sweet"
+      ],
+      "da": [
+        "glad",
+        "nuttet",
+        "rødme",
+        "smil",
+        "sød",
+        "tilfreds",
+        "åh"
+      ]
+    },
+    "o(≧▽≦)o": {
+      "*": [
+        "omg"
+      ],
+      "en": [
+        "excited",
+        "finally",
+        "happy",
+        "joy",
+        "squeal",
+        "squee",
+        "woohoo",
+        "yesss",
+        "yippee"
+      ],
+      "da": [
+        "begejstret",
+        "endelig",
+        "glæde",
+        "hurra",
+        "hvin",
+        "jubi",
+        "juhu",
+        "superglad"
+      ]
+    },
+    "∘ ∘ ∘ ( °ヮ° ) ?": {
+      "*": [
+        "huh",
+        "wtf"
+      ],
+      "en": [
+        "confused",
+        "tf",
+        "what"
+      ],
+      "da": [
+        "forvirret",
+        "hvad"
+      ]
+    },
+    "(≖_≖ 𖡎)": {
+      "*": [
+        "hmm",
+        "huh"
+      ],
+      "en": [
+        "brain",
+        "confused",
+        "ponder",
+        "think",
+        "thinking",
+        "what"
+      ],
+      "da": [
+        "forvirret",
+        "hjerne",
+        "hvad",
+        "tanker",
+        "tænker"
+      ]
+    },
+    "_:(´□`」 ∠):_": {
+      "en": [
+        "apologise",
+        "apologize",
+        "bow",
+        "burnout",
+        "collapse",
+        "crawl",
+        "dead",
+        "ded",
+        "exhausted",
+        "flop",
+        "humble",
+        "pain",
+        "rip",
+        "sorry"
+      ],
+      "da": [
+        "bukke",
+        "død",
+        "færdig",
+        "kollaps",
+        "kravle",
+        "oof",
+        "suk",
+        "udmattet",
+        "undskyld",
+        "undskylde",
+        "ydmyg"
+      ]
+    },
+    "( ˶°ㅁ°) !!": {
+      "*": [
+        "omg"
+      ],
+      "en": [
+        "gasp",
+        "shocked",
+        "speechless",
+        "surprised"
+      ],
+      "da": [
+        "chokeret",
+        "gisp",
+        "målløs",
+        "overrasket"
+      ]
+    },
+    "(◎_◎;)": {
+      "*": [
+        "omg",
+        "wtf"
+      ],
+      "en": [
+        "confused",
+        "dazed",
+        "gasp",
+        "shock",
+        "shocked",
+        "surprised",
+        "yikes"
+      ],
+      "da": [
+        "chokeret",
+        "forvirret",
+        "gisp",
+        "overrasket",
+        "svimmel"
+      ]
+    },
+    "( ´･･)ﾉ(._.`)": {
+      "*": [
+        "patpat"
+      ],
+      "en": [
+        "there"
+      ],
+      "da": [
+        "omsorg",
+        "træls",
+        "trøst"
+      ]
+    },
+    "¯╲_(ᵕ—ᴗ—)_╱¯": {
+      "*": [
+        "okay",
+        "shrug",
+        "shrugging"
+      ],
+      "en": [
+        "clueless",
+        "dunno",
+        "helpless",
+        "kay",
+        "sure",
+        "whatever"
+      ],
+      "da": [
+        "anelsesløs",
+        "hjælpeløs",
+        "ligeglad",
+        "ligemeget",
+        "nåå",
+        "pyt",
+        "vedikke"
+      ]
+    },
+    "(>﹏<)": {
+      "*": [
+        "please",
+        "sorry"
+      ],
+      "en": [
+        "begging",
+        "helpless",
+        "oof",
+        "phew",
+        "pleading",
+        "pls",
+        "struggling"
+      ],
+      "da": [
+        "bedende",
+        "hjælpeløs",
+        "kæmper",
+        "puha",
+        "pyha",
+        "tigger",
+        "uf",
+        "undskyld"
+      ]
+    },
+    "(;´Д`)": {
+      "en": [
+        "despair",
+        "dying",
+        "exhausted",
+        "oof",
+        "ouch",
+        "ow",
+        "pain",
+        "struggling",
+        "suffering"
+      ],
+      "da": [
+        "av",
+        "avav",
+        "fortvivlelse",
+        "kæmper",
+        "kørt",
+        "træt",
+        "udmattet",
+        "øv"
+      ]
+    },
+    "( ꩜ ᯅ ꩜;)⁭⁭": {
+      "*": [
+        "burnout"
+      ],
+      "en": [
+        "dead",
+        "despair",
+        "dizzy",
+        "drowsy",
+        "ew",
+        "gross",
+        "lazy",
+        "oof",
+        "sick",
+        "sleepy",
+        "tired",
+        "ugh",
+        "yikes"
+      ],
+      "da": [
+        "ad",
+        "doven",
+        "død",
+        "døsig",
+        "fortvivlelse",
+        "føj",
+        "klamt",
+        "puha",
+        "pyha",
+        "syg",
+        "søvnig",
+        "træt",
+        "udbrændthed",
+        "æææ"
+      ]
+    },
+    "(ಥ‿ಥ)": {
+      "en": [
+        "cry",
+        "emotional",
+        "finally",
+        "moved",
+        "ohmy",
+        "omg",
+        "relief",
+        "sniffle",
+        "sob",
+        "tears",
+        "teary",
+        "weeping"
+      ],
+      "da": [
+        "endelig",
+        "følelsesladet",
+        "følsom",
+        "gråd",
+        "græder",
+        "hulk",
+        "rørt",
+        "snøft",
+        "tårer"
+      ]
+    },
+    "(ᗒᗩᗕ)": {
+      "en": [
+        "aaa",
+        "aaaa",
+        "cute",
+        "doh",
+        "embarrassed",
+        "flustered",
+        "oof",
+        "oops",
+        "shy",
+        "whoops"
+      ],
+      "da": [
+        "flov",
+        "forvirret",
+        "genert",
+        "hovsa",
+        "iih",
+        "pinligt",
+        "sød",
+        "uf",
+        "ups"
+      ]
+    },
+    "(˶˃⤙˂˶)": {
+      "en": [
+        "doh",
+        "embarrassed",
+        "humph",
+        "oops",
+        "sheepish",
+        "shy",
+        "sorry",
+        "sure"
+      ],
+      "da": [
+        "flov",
+        "fåret",
+        "genert",
+        "hm",
+        "uf",
+        "uha",
+        "undskyld"
+      ]
+    },
+    "(⌐■_■)": {
+      "en": [
+        "cool",
+        "geek",
+        "glasses",
+        "gotcha",
+        "nerd"
+      ],
+      "da": [
+        "briller",
+        "fedt",
+        "forstået",
+        "nørd"
+      ]
+    },
+    "( ≖⩊≖)⊃☕🖥⋆ৡ ⋆˚࿔": {
+      "*": [
+        "computer"
+      ],
+      "en": [
+        "coding",
+        "coffee",
+        "dev",
+        "geek",
+        "hacker",
+        "heathen",
+        "nerd",
+        "programming",
+        "ready",
+        "work"
+      ],
+      "da": [
+        "arbejde",
+        "kaffe",
+        "klar",
+        "kode",
+        "kodning",
+        "nørd",
+        "udvikler"
+      ]
+    },
+    "( ≖⩊≖)⊃ ᚢᛟᚢᛖᚱᚢᛁᚾᛞᛖᛚᛁᚷ⋆ৡ ⋆˚࿔": {
+      "en": [
+        "heathen",
+        "invincible",
+        "ready",
+        "victory",
+        "work"
+      ],
+      "da": [
+        "arbejde",
+        "klar",
+        "sejr",
+        "uovervindelig"
+      ]
+    },
+    "(°□°)☝️": {
+      "*": [
+        "acktually"
+      ],
+      "en": [
+        "above",
+        "actually",
+        "btw",
+        "exactly",
+        "important",
+        "listen",
+        "note",
+        "that",
+        "this",
+        "up",
+        "wait"
+      ],
+      "da": [
+        "bemærk",
+        "dette",
+        "faktisk",
+        "forresten",
+        "hør",
+        "lyt",
+        "op",
+        "ovenfor",
+        "præcis",
+        "vent",
+        "vigtigt"
+      ]
+    },
+    "☝️(•‿•)": {
+      "en": [
+        "agree",
+        "based",
+        "correct",
+        "exactly",
+        "facts",
+        "same",
+        "this",
+        "true"
+      ],
+      "da": [
+        "dether",
+        "enig",
+        "fakta",
+        "korrekt",
+        "nemlig",
+        "præcis",
+        "rigtigt",
+        "samme",
+        "sandt"
+      ]
+    },
+    "(っ´ཀ`)っ": {
+      "*": [
+        "brunch"
+      ],
+      "en": [
+        "breakfast",
+        "dinner",
+        "drool",
+        "eat",
+        "food",
+        "hungry",
+        "lunch"
+      ],
+      "da": [
+        "aftensmad",
+        "frokost",
+        "mad",
+        "morgenmad",
+        "spise",
+        "sulten"
+      ]
+    },
+    "(๑ᵔ⤙ᵔ๑)": {
+      "*": [
+        "brunch",
+        "omnom",
+        "yum"
+      ],
+      "en": [
+        "breakfast",
+        "dinner",
+        "eat",
+        "hungry",
+        "lunch",
+        "munch",
+        "omnomnom",
+        "yummy"
+      ],
+      "da": [
+        "aftensmad",
+        "frokost",
+        "mad",
+        "morgenmad",
+        "mums",
+        "spise",
+        "sulten"
+      ]
+    },
+    "(꒷ᵔ ᵕ ᵔ꒷꒦)": {
+      "*": [
+        "hot"
+      ],
+      "en": [
+        "melt",
+        "shame",
+        "ugh",
+        "warm"
+      ],
+      "da": [
+        "flov",
+        "puh",
+        "puha",
+        "pyha",
+        "smelte",
+        "varm"
+      ]
+    },
+    "(っ-⸲-)つ°🍵⋆.ೃ࿔*:･": {
+      "*": [
+        "gm",
+        "matcha"
+      ],
+      "en": [
+        "drink",
+        "morning",
+        "tea"
+      ],
+      "da": [
+        "drik",
+        "godmorgen",
+        "te"
+      ]
+    },
+    "(っᵔ◡ᵔ)っ☕": {
+      "*": [
+        "gm"
+      ],
+      "en": [
+        "cacao",
+        "chocolate",
+        "coffee",
+        "drink",
+        "morning",
+        "tea"
+      ],
+      "da": [
+        "chokolade",
+        "drik",
+        "godmorgen",
+        "kaffe",
+        "kakao",
+        "te"
+      ]
+    },
+    "(╭ರ_•́)": {
+      "*": [
+        "hmm"
+      ],
+      "en": [
+        "bruh",
+        "lurk",
+        "lurking",
+        "maybe",
+        "monocle",
+        "peek",
+        "peeking",
+        "sir",
+        "spy",
+        "sus",
+        "think",
+        "thinking",
+        "what",
+        "whut"
+      ],
+      "da": [
+        "detektiv",
+        "hr",
+        "hvad",
+        "mistænkelig",
+        "mistænksom",
+        "monokel",
+        "måske",
+        "spion",
+        "titter",
+        "tænker"
+      ]
+    },
+    "༄˖°.🍋.ೃ࿔*:･ TEXT ･:*࿔ೃ.🍋.°˖༄": {
+      "en": [
+        "attention",
+        "frame",
+        "here",
+        "important",
+        "lemon",
+        "look",
+        "notice",
+        "spark",
+        "sparkles"
+      ],
+      "da": [
+        "bemærk",
+        "citron",
+        "glimmer",
+        "glitrer",
+        "her",
+        "kig",
+        "opmærksomhed",
+        "ramme",
+        "vigtigt"
+      ]
+    },
+    "⋆𖥔｡˚✴︎⋆ TEXT ⋆✴︎˚｡𖥔⋆": {
+      "en": [
+        "attention",
+        "frame",
+        "here",
+        "important",
+        "look",
+        "notice",
+        "spark",
+        "sparkles"
+      ],
+      "da": [
+        "bemærk",
+        "glimmer",
+        "glitrer",
+        "her",
+        "kig",
+        "opmærksomhed",
+        "ramme",
+        "vigtigt"
+      ]
+    }
+  }
+}
