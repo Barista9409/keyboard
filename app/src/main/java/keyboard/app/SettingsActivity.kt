@@ -1,7 +1,11 @@
 package keyboard.app
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
@@ -15,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import keyboard.core.InputMode
 
@@ -22,10 +27,17 @@ import keyboard.core.InputMode
 class SettingsActivity : Activity() {
 
     private val dp get() = resources.displayMetrics.density
+    private lateinit var updater: Updater
+    private lateinit var updateStatus: TextView
+    private lateinit var updateButton: Button
+    private lateinit var installPermissionButton: Button
+    private val onUpdateState: (Updater.State) -> Unit = { showUpdateState(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "キーボードの設定"
+        updater = Updater.get(this)
+        Updater.schedule(this)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -65,11 +77,115 @@ class SettingsActivity : Activity() {
         col.addView(heading("試し打ち"))
         col.addView(EditText(this).apply { hint = "ここをタップして入力" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
+        addUpdateSection(col)
+
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             addView(col, MATCH_PARENT, WRAP_CONTENT)
         })
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        showNotesOnceAfterUpdate()
     }
+
+    override fun onStart() {
+        super.onStart()
+        updater.addListener(onUpdateState)
+        updater.check()
+    }
+
+    override fun onStop() {
+        updater.removeListener(onUpdateState)
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        installPermissionButton.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+    }
+
+    // ---- アプリの更新 ----
+
+    private fun addUpdateSection(col: LinearLayout) {
+        col.addView(heading("アプリの更新"))
+        col.addView(body("今の版：${updater.currentVersionName}"))
+        updateStatus = body("")
+        col.addView(updateStatus)
+        updateButton = button("更新を確認") { onUpdateButton() }
+        col.addView(updateButton)
+        installPermissionButton = button("このアプリからのインストールを許可する") {
+            startActivity(updater.installPermissionIntent())
+        }
+        col.addView(installPermissionButton)
+        col.addView(Switch(this).apply {
+            text = "Wi-Fi のとき自動で更新する"
+            isChecked = Prefs.autoUpdate(this@SettingsActivity)
+            setOnCheckedChangeListener { _, on -> Prefs.setAutoUpdate(this@SettingsActivity, on) }
+            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+        })
+        col.addView(button("変更履歴") { showHistory() })
+        col.addView(body("更新の確認では GitHub にだけ接続します。キーボードで入力した内容は送信しません。"))
+    }
+
+    private fun onUpdateButton() {
+        when (val s = updater.state) {
+            is Updater.State.Available -> updater.download(s.release)
+            is Updater.State.Ready -> {
+                if (updater.canInstall()) updater.install(s.file) else startActivity(updater.installPermissionIntent())
+            }
+            is Updater.State.Checking, is Updater.State.Downloading, is Updater.State.Installing -> Unit
+            else -> updater.check()
+        }
+    }
+
+    private fun showUpdateState(s: Updater.State) {
+        val (status, label) = when (s) {
+            Updater.State.Idle -> "" to "更新を確認"
+            Updater.State.Checking -> "確認しています…" to "更新を確認"
+            Updater.State.UpToDate -> "最新の版です" to "更新を確認"
+            is Updater.State.Available -> "新しい版 ${s.release.versionName} があります\n${s.release.notes}" to "ダウンロードして更新"
+            is Updater.State.Downloading -> "ダウンロードしています… ${s.percent}%" to "ダウンロード中"
+            is Updater.State.Ready -> "新しい版 ${s.release.versionName} の準備ができました\n${s.release.notes}" to "インストールする"
+            Updater.State.Installing -> "インストールしています…" to "インストール中"
+            is Updater.State.Failed -> s.message to "もう一度確認"
+        }
+        updateStatus.text = status
+        updateButton.text = label
+        updateButton.isEnabled = s !is Updater.State.Checking && s !is Updater.State.Downloading && s !is Updater.State.Installing
+    }
+
+    private fun showHistory() {
+        updater.history { list ->
+            if (isFinishing) return@history
+            val text = list?.takeIf { it.isNotEmpty() }?.joinToString("\n\n") { c ->
+                "${c.version}　${c.date}\n${c.notes.ifBlank { "（変更点の記載はありません）" }}"
+            } ?: "${updater.currentVersionName}\n${BuildConfig.RELEASE_NOTES.ifBlank { "（変更点の記載はありません）" }}"
+            AlertDialog.Builder(this)
+                .setTitle("変更履歴")
+                .setMessage(text)
+                .setPositiveButton("閉じる", null)
+                .show()
+        }
+    }
+
+    /** 更新した後、最初に開いたときだけ この版の変更点を見せる。 */
+    private fun showNotesOnceAfterUpdate() {
+        val current = updater.currentVersionCode
+        val seen = Prefs.lastSeenVersionCode(this)
+        Prefs.setLastSeenVersionCode(this, current)
+        if (seen == 0L || seen >= current || BuildConfig.RELEASE_NOTES.isBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle("${updater.currentVersionName} に更新しました")
+            .setMessage(BuildConfig.RELEASE_NOTES)
+            .setPositiveButton("閉じる", null)
+            .show()
+    }
+
+    // ---- 部品 ----
 
     private fun heading(s: String) = TextView(this).apply {
         text = s

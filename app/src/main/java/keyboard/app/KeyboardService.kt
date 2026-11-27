@@ -22,6 +22,26 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener {
     /** 未確定文字列がアプリの入力欄のどこから始まっているか（不明なら -1）。 */
     private var composingStart = -1
 
+    override fun onCreate() {
+        super.onCreate()
+        Updater.schedule(this)
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        isShown = true
+    }
+
+    override fun onWindowHidden() {
+        isShown = false
+        super.onWindowHidden()
+    }
+
+    override fun onDestroy() {
+        isShown = false
+        super.onDestroy()
+    }
+
     override fun onCreateInputView(): View {
         val kv = KeyboardView(this, this)
         val bar = CandidateBar(this) { onCandidate(it) }
@@ -207,6 +227,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener {
     }
 
     companion object {
+        /** キーボードが画面に出ているか（出ている間は自動更新でインストールしない）。 */
+        @Volatile
+        var isShown = false
+            private set
+
         /** 候補バーの高さ（キー1段の高さに対する割合）。 */
         private const val CANDIDATE_BAR_RATIO = 0.75f
     }
