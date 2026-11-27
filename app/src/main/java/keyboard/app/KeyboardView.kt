@@ -1,0 +1,343 @@
+package keyboard.app
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import keyboard.core.Flick
+import keyboard.core.InputMode
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** 12キーのかなキーボード。キーの配置・描画・タッチ処理を行う。 */
+@SuppressLint("ViewConstructor")
+class KeyboardView(context: Context, private val listener: Listener) : View(context) {
+
+    interface Listener {
+        fun onKana(spec: KeySpec.Kana, direction: Flick)
+        fun onAction(action: Action)
+
+        /** 長押しされたとき。処理したら true。 */
+        fun onLongPress(action: Action): Boolean
+    }
+
+    /** 入力中かどうか（入力中は一部のキーの表示が変わる）。 */
+    var composing = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** ⏎ キーに表示する文字（null ならアイコン）。 */
+    var enterLabel: String? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var inputMode: InputMode = InputMode.FLICK
+    var landscapeLayout: LandscapeLayout = LandscapeLayout.SPLIT_RIGHT
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
+    private val keys = KeyLayout.kanaKeys()
+    private val density = resources.displayMetrics.density
+    private val gap = 3f * density
+    private val outerPad = 4f * density
+    private val radius = 6f * density
+    private val flickThreshold = 20f * density
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.DEFAULT
+    }
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+        color = Theme.text
+    }
+
+    private val guide = FlickGuide(this)
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** 押されているキー（指1本につき1つ）。 */
+    private class Press(val pointerId: Int, val key: Key, val downX: Float, val downY: Float) {
+        var direction = Flick.CENTER
+        var consumed = false // 長押しやリピートで処理済み
+    }
+
+    private var press: Press? = null
+
+    // ---- サイズ ----
+
+    private fun screenSize(): Pair<Int, Int> {
+        val wm = context.getSystemService(WindowManager::class.java)
+            ?: return resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        val b = wm.maximumWindowMetrics.bounds
+        return b.width() to b.height()
+    }
+
+    private val isLandscape: Boolean
+        get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    /** キー1段の高さ（候補バーの高さの基準にもする）。 */
+    fun rowHeight(): Float {
+        val (_, h) = screenSize()
+        val ratio = if (isLandscape) KeyLayout.LANDSCAPE_HEIGHT_RATIO else KeyLayout.PORTRAIT_HEIGHT_RATIO
+        return h * ratio / KeyLayout.ROWS
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val height = (rowHeight() * KeyLayout.ROWS + outerPad * 2).toInt()
+        setMeasuredDimension(width, height)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        layoutKeys()
+    }
+
+    private fun layoutKeys() {
+        val (sw, sh) = screenSize()
+        val innerW = width - outerPad * 2
+        val rowH = (height - outerPad * 2) / KeyLayout.ROWS
+        val (xs, colW) = KeyLayout.columns(innerW, isLandscape, landscapeLayout, minOf(sw, sh).toFloat())
+        for (k in keys) {
+            val x = outerPad + xs[k.col]
+            val y = outerPad + k.row * rowH
+            k.hit.set(x, y, x + colW, y + rowH)
+            k.rect.set(x + gap, y + gap, x + colW - gap, y + rowH - gap)
+        }
+        // 端のキーは外側の余白もタッチ範囲に含める
+        for (k in keys) {
+            if (k.row == 0) k.hit.top = 0f
+            if (k.row == KeyLayout.ROWS - 1) k.hit.bottom = height.toFloat()
+        }
+    }
+
+    // ---- 描画 ----
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawColor(Theme.background)
+        for (k in keys) drawKey(canvas, k, press?.key === k)
+    }
+
+    private fun drawKey(canvas: Canvas, k: Key, pressed: Boolean) {
+        val spec = k.spec
+        val isChar = spec is KeySpec.Kana || (spec is KeySpec.Func && spec.action == Action.FACE_MOD)
+        val isEnter = spec is KeySpec.Func && spec.action == Action.ENTER
+        val color = when {
+            isChar -> if (pressed) Theme.charKeyPressed else Theme.charKey
+            isEnter -> if (pressed) Theme.enterKeyPressed else Theme.enterKey
+            else -> if (pressed) Theme.funcKeyPressed else Theme.funcKey
+        }
+        val r = k.rect
+        fill.color = Theme.keyShadow
+        canvas.drawRoundRect(r.left, r.top + density, r.right, r.bottom + density, radius, radius, fill)
+        fill.color = color
+        canvas.drawRoundRect(r, radius, radius, fill)
+
+        val big = r.height() * 0.40f
+        val mid = r.height() * 0.28f
+        when (spec) {
+            is KeySpec.Kana -> {
+                if (spec.key.id == "punct") drawPunctLabel(canvas, r, big) else drawText(canvas, spec.label, r, big)
+            }
+            is KeySpec.Func -> drawFuncLabel(canvas, spec.action, r, mid)
+        }
+    }
+
+    private fun drawText(canvas: Canvas, s: String, r: RectF, size: Float, color: Int = Theme.text, dx: Float = 0f, dy: Float = 0f) {
+        textPaint.textSize = size
+        textPaint.color = color
+        val fm = textPaint.fontMetrics
+        val y = r.centerY() - (fm.ascent + fm.descent) / 2 + dy
+        canvas.drawText(s, r.centerX() + dx, y, textPaint)
+    }
+
+    private fun drawPunctLabel(canvas: Canvas, r: RectF, size: Float) {
+        drawText(canvas, "?", r, size * 0.9f, dy = -size * 0.15f)
+        val small = size * 0.45f
+        drawText(canvas, "。", r, small, dx = -size * 0.55f, dy = size * 0.45f)
+        drawText(canvas, "、", r, small, dy = size * 0.5f)
+        drawText(canvas, "!", r, small, dx = size * 0.55f, dy = size * 0.35f)
+    }
+
+    private fun drawFuncLabel(canvas: Canvas, action: Action, r: RectF, size: Float) {
+        when (action) {
+            Action.SYMBOL -> drawText(canvas, "記号", r, size)
+            Action.LEFT -> drawText(canvas, "←", r, size * 1.1f)
+            Action.RIGHT -> drawText(canvas, "→", r, size * 1.1f)
+            Action.NUM_KANA -> drawText(canvas, if (composing) "カナ" else "123", r, size)
+            Action.MODE -> {
+                // 「あ」を赤、「A」を黒
+                textPaint.textSize = size * 1.1f
+                val wa = textPaint.measureText("あ")
+                val wA = textPaint.measureText("A")
+                val total = wa + wA
+                drawText(canvas, "あ", r, size * 1.1f, Theme.accent, dx = -total / 2 + wa / 2)
+                drawText(canvas, "A", r, size * 1.1f, Theme.text, dx = total / 2 - wA / 2)
+            }
+            Action.FACE_MOD -> if (composing) {
+                drawText(canvas, "小", r, size * 1.1f, dx = -size * 0.2f, dy = size * 0.15f)
+                drawText(canvas, "゛゜", r, size * 0.6f, dx = size * 0.45f, dy = -size * 0.45f)
+            } else {
+                drawText(canvas, "^_^", r, size * 1.1f)
+            }
+            Action.BACKSPACE -> Icons.backspace(canvas, r, size, iconPaint)
+            Action.SPACE_CONVERT -> if (composing) drawText(canvas, "変換", r, size) else Icons.space(canvas, r, size, iconPaint)
+            Action.ENTER -> {
+                val label = enterLabel
+                if (composing || label == null) Icons.enter(canvas, r, size, iconPaint) else drawText(canvas, label, r, size)
+            }
+        }
+    }
+
+    // ---- タッチ ----
+
+    private fun keyAt(x: Float, y: Float): Key? {
+        keys.firstOrNull { it.hit.contains(x, y) }?.let { return it }
+        // すき間（横向きの空いた部分など）は反応しない
+        return null
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                // 前の指がまだ離れていなければ、その時点で確定させる（速打ち対策）
+                press?.let { release(it) }
+                val i = e.actionIndex
+                val x = e.getX(i)
+                val y = e.getY(i)
+                val key = keyAt(x, y) ?: return true
+                startPress(Press(e.getPointerId(i), key, x, y))
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val p = press ?: return true
+                val i = e.findPointerIndex(p.pointerId)
+                if (i < 0) return true
+                updateDirection(p, e.getX(i), e.getY(i))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val p = press ?: return true
+                val i = e.actionIndex
+                if (e.getPointerId(i) == p.pointerId) {
+                    updateDirection(p, e.getX(i), e.getY(i))
+                    release(p)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> press?.let { cancel() }
+        }
+        return true
+    }
+
+    private fun startPress(p: Press) {
+        press = p
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        val spec = p.key.spec
+        if (spec is KeySpec.Kana && inputMode.flickEnabled) {
+            guide.show(spec.key, p.key.rect, Flick.CENTER)
+        }
+        if (spec is KeySpec.Func) {
+            when (spec.action) {
+                // 押した瞬間に1回、長押しで連続
+                Action.BACKSPACE, Action.LEFT, Action.RIGHT -> {
+                    listener.onAction(spec.action)
+                    p.consumed = true
+                    handler.postDelayed(repeat, REPEAT_START_MS)
+                }
+                else -> handler.postDelayed(longPress, LONG_PRESS_MS)
+            }
+        }
+        invalidate()
+    }
+
+    private val repeat = object : Runnable {
+        override fun run() {
+            val p = press ?: return
+            val spec = p.key.spec as? KeySpec.Func ?: return
+            listener.onAction(spec.action)
+            handler.postDelayed(this, REPEAT_INTERVAL_MS)
+        }
+    }
+
+    private val longPress = Runnable {
+        val p = press ?: return@Runnable
+        val spec = p.key.spec as? KeySpec.Func ?: return@Runnable
+        if (listener.onLongPress(spec.action)) {
+            p.consumed = true
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+
+    private fun updateDirection(p: Press, x: Float, y: Float) {
+        val spec = p.key.spec as? KeySpec.Kana ?: return
+        if (!inputMode.flickEnabled) return
+        val dx = x - p.downX
+        val dy = y - p.downY
+        val dir = when {
+            hypot(dx, dy) < flickThreshold -> Flick.CENTER
+            abs(dx) > abs(dy) -> if (dx < 0) Flick.LEFT else Flick.RIGHT
+            else -> if (dy < 0) Flick.UP else Flick.DOWN
+        }
+        if (dir != p.direction) {
+            p.direction = dir
+            guide.show(spec.key, p.key.rect, dir)
+        }
+    }
+
+    private fun release(p: Press) {
+        handler.removeCallbacks(repeat)
+        handler.removeCallbacks(longPress)
+        guide.dismiss()
+        press = null
+        if (!p.consumed) {
+            when (val spec = p.key.spec) {
+                is KeySpec.Kana -> listener.onKana(spec, p.direction)
+                is KeySpec.Func -> listener.onAction(spec.action)
+            }
+        }
+        invalidate()
+    }
+
+    fun cancel() {
+        handler.removeCallbacks(repeat)
+        handler.removeCallbacks(longPress)
+        guide.dismiss()
+        press = null
+        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        cancel()
+        super.onDetachedFromWindow()
+    }
+
+    companion object {
+        private const val REPEAT_START_MS = 400L
+        private const val REPEAT_INTERVAL_MS = 50L
+        private const val LONG_PRESS_MS = 400L
+    }
+}

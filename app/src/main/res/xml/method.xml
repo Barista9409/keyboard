@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 入力方法は「日本語」1つだけ。2つ以上あると OS が地球儀ボタンを出すため -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="keyboard.app.SettingsActivity"
+    android:supportsSwitchingToNextInputMethod="false">
+    <subtype
+        android:imeSubtypeLocale="ja_JP"
+        android:imeSubtypeMode="keyboard"
+        android:label="@string/subtype_ja"
+        android:languageTag="ja-JP" />
+</input-method>
