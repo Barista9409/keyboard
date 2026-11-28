@@ -100,6 +100,23 @@ class SettingsActivity : Activity() {
             addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
         })
 
+        // ---- 見た目 ----
+        col.addView(sectionTitle("見た目"))
+        col.addView(card {
+            addView(choiceRow(
+                "テーマ",
+                ThemeChoice.entries.map { it to it.label },
+                { Prefs.theme(this@SettingsActivity) },
+                "キーボードの色。「端末に合わせる」はダークモードで自動的にダークに",
+            ) { Prefs.setTheme(this@SettingsActivity, it) })
+            addView(divider())
+            addView(choiceRow(
+                "キーの文字の大きさ",
+                listOf(85 to "小さめ", 100 to "標準", 115 to "大きめ"),
+                { Prefs.keyTextPercent(this@SettingsActivity) },
+            ) { Prefs.setKeyTextPercent(this@SettingsActivity, it) })
+        })
+
         // ---- キーの操作 ----
         col.addView(sectionTitle("キーの操作"))
         col.addView(card {
@@ -190,7 +207,7 @@ class SettingsActivity : Activity() {
             enabled -> "有効になっています。「使うキーボードを選ぶ」で切り替えてください"
             else -> "まだ有効になっていません。「キーボードを有効にする」でオンにしてください"
         }
-        readyText.setTextColor(if (enabled && selected) ACCENT else Theme.text)
+        readyText.setTextColor(if (enabled && selected) ACCENT else UiColors.text)
     }
 
     private fun confirmResetLearning() {
@@ -220,7 +237,7 @@ class SettingsActivity : Activity() {
         fun mark() {
             listOf(port to !landscapeTab, land to landscapeTab).forEach { (v, on) ->
                 v.background = rounded(if (on) ACCENT else Color.rgb(0xEE, 0xEC, 0xF5), 18 * dp)
-                v.setTextColor(if (on) Color.WHITE else Theme.text)
+                v.setTextColor(if (on) Color.WHITE else UiColors.text)
             }
         }
         port.setOnClickListener { landscapeTab = false; mark(); buildOrientationArea() }
@@ -436,7 +453,7 @@ class SettingsActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { marginStart = pad }
     }
 
-    private fun rowText(s: String, sp: Float, color: Int = Theme.text) = TextView(this).apply {
+    private fun rowText(s: String, sp: Float, color: Int = UiColors.text) = TextView(this).apply {
         text = s
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         setTextColor(color)
@@ -450,7 +467,7 @@ class SettingsActivity : Activity() {
         minimumHeight = (52 * dp).toInt()
         val texts = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
         texts.addView(rowText(title, 16f))
-        if (!sub.isNullOrBlank()) texts.addView(rowText(sub, 12f, Theme.subText))
+        if (!sub.isNullOrBlank()) texts.addView(rowText(sub, 12f, UiColors.subText))
         addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         right?.let { addView(it) }
         if (onClick != null) {
@@ -462,15 +479,15 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun chevron() = rowText("›", 22f, Theme.subText).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
+    private fun chevron() = rowText("›", 22f, UiColors.subText).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
 
     private fun linkRow(title: String, sub: String? = null, onClick: () -> Unit) = row(title, sub, chevron(), onClick)
 
-    private fun valueRow(title: String, value: String) = row(title, null, rowText(value, 15f, Theme.subText))
+    private fun valueRow(title: String, value: String) = row(title, null, rowText(value, 15f, UiColors.subText))
 
     /** 今の値を右に出し、タップで選ぶ1行（Simeji の「日本語　フリック ›」と同じ形）。 */
     private fun <T> choiceRow(title: String, options: List<Pair<T, String>>, current: () -> T, sub: String? = null, onChange: (T) -> Unit): View {
-        val value = rowText("", 15f, Theme.subText)
+        val value = rowText("", 15f, UiColors.subText)
         fun show() {
             value.text = options.firstOrNull { it.first == current() }?.second.orEmpty()
         }
@@ -508,7 +525,7 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, (8 * dp).toInt())
         }
-        val valueText = rowText(value.toString(), 15f, Theme.subText)
+        val valueText = rowText(value.toString(), 15f, UiColors.subText)
         box.addView(row(title, sub, valueText))
         box.addView(SeekBar(this).apply {
             this.max = max - min

@@ -357,7 +357,7 @@ class DictionaryActivity : Activity() {
             val count = if (e.count > 0) "　使用 ${e.count}" else ""
             val cat = if (e.group == DictGroup.KAOMOJI) "　[${e.category}]" else ""
             v.text = "$star${e.word}\n${e.readings.joinToString(" ").ifEmpty { "（読みなし）" }}$cat$count${if (e.hidden) "　非表示" else ""}"
-            v.setTextColor(if (e.hidden) Color.GRAY else Theme.text)
+            v.setTextColor(if (e.hidden) Color.GRAY else UiColors.text)
             return v
         }
     }

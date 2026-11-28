@@ -82,6 +82,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     }
 
     override fun onCreateInputView(): View {
+        // テーマの色を先に決めてから作る（パネルは作るときの色を使うため）
+        Theme.use(Theme.resolve(this, Prefs.theme(this)))
         val kv = KeyboardView(this, this)
         val bar = CandidateBar(this, { commitCandidate(it) }, { toggleExpand() })
         val symbols = ItemPanel(this, this, itemTextSp = 20f).apply {
@@ -140,6 +142,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 設定を読み込んでキーボードに反映する。 */
     private fun applySettings() {
+        // テーマが変わったら、開いているキーボードを作り直して色を変える
+        if (Theme.use(Theme.resolve(this, Prefs.theme(this))) && keyboardView != null) {
+            setInputView(onCreateInputView())
+        }
         inputMode = Prefs.inputMode(this)
         val learning = Prefs.learning(this)
         Engine.engine.learningEnabled = learning
@@ -156,6 +162,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             it.longPressPopup = Prefs.longPressPopup(this)
             it.showFlick = Prefs.showFlick(this)
             it.flickThreshold = Prefs.flickThresholdDp(this) * resources.displayMetrics.density
+            it.textScale = Prefs.keyTextPercent(this) / 100f
         }
         refresh()
     }

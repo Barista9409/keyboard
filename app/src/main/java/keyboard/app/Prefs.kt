@@ -75,6 +75,16 @@ object Prefs {
     fun learning(context: Context) = sp(context).getBoolean("learning", true)
     fun setLearning(context: Context, on: Boolean) = sp(context).edit().putBoolean("learning", on).apply()
 
+    // ---- 見た目 ----
+
+    fun theme(context: Context): ThemeChoice =
+        runCatching { ThemeChoice.valueOf(sp(context).getString("theme", null)!!) }.getOrDefault(ThemeChoice.LIGHT)
+    fun setTheme(context: Context, v: ThemeChoice) = sp(context).edit().putString("theme", v.name).apply()
+
+    /** キーの文字の大きさ（％）。 */
+    fun keyTextPercent(context: Context) = sp(context).getInt("key_text", 100)
+    fun setKeyTextPercent(context: Context, v: Int) = sp(context).edit().putInt("key_text", v).apply()
+
     // ---- 言語設定 ----
 
     /** キーボードを開いたときの言語（true なら英語）。 */

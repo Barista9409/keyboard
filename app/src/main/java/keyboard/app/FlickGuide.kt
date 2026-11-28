@@ -74,6 +74,7 @@ class FlickGuide(private val anchor: View) {
         private val cell = RectF()
 
         override fun onDraw(canvas: Canvas) {
+            stroke.color = Theme.guideBorder
             for (d in Flick.entries) {
                 val c = chars[d] ?: continue
                 val (col, row) = when (d) {
@@ -91,7 +92,7 @@ class FlickGuide(private val anchor: View) {
                 canvas.drawRoundRect(cell, r, r, fill)
                 if (!selected) canvas.drawRoundRect(cell, r, r, stroke)
                 text.textSize = cellH * 0.45f
-                text.color = if (selected) Theme.charKey else Theme.text
+                text.color = if (selected) android.graphics.Color.WHITE else Theme.text
                 val fm = text.fontMetrics
                 canvas.drawText(c, cell.centerX(), cell.centerY() - (fm.ascent + fm.descent) / 2, text)
             }

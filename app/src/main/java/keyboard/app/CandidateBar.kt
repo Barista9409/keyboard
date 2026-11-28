@@ -117,6 +117,9 @@ class CandidateBar(
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Theme.candidateBar)
+        text.color = Theme.text
+        line.color = Theme.guideBorder
+        icon.color = Theme.text
         text.textSize = barHeight * 0.42f
         val fm = text.fontMetrics
         val areaW = width - buttonWidth

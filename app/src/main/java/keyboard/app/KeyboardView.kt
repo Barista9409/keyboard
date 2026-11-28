@@ -102,6 +102,15 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** フリック判定幅（px）。 */
     var flickThreshold = 16f * resources.displayMetrics.density
 
+    /** キーの文字の大きさの倍率（設定の「キーの文字の大きさ」）。 */
+    var textScale = 1f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     /** 高さの倍率（設定の「高さ調整」）。 */
     var heightScale = 1f
         set(value) {
@@ -228,6 +237,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Theme.background)
+        iconPaint.color = Theme.text
         for (k in keys) drawKey(canvas, k, press?.key === k)
     }
 
@@ -259,7 +269,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     }
 
     private fun drawText(canvas: Canvas, s: String, r: RectF, size: Float, color: Int = Theme.text, dx: Float = 0f, dy: Float = 0f) {
-        textPaint.textSize = size
+        textPaint.textSize = size * textScale
         textPaint.color = color
         val fm = textPaint.fontMetrics
         val y = r.centerY() - (fm.ascent + fm.descent) / 2 + dy
