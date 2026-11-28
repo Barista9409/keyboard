@@ -10,6 +10,13 @@ object Prefs {
 
     private fun sp(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    /** 設定が変わったら知らせてもらう（listener は呼び出し側で持っておくこと。弱い参照で保持されるため）。 */
+    fun listen(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        sp(context).registerOnSharedPreferenceChangeListener(listener)
+
+    fun unlisten(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        sp(context).unregisterOnSharedPreferenceChangeListener(listener)
+
     fun inputMode(context: Context): InputMode =
         runCatching { InputMode.valueOf(sp(context).getString(KEY_INPUT_MODE, null)!!) }
             .getOrDefault(InputMode.FLICK)

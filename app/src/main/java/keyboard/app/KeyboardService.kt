@@ -55,6 +55,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onCreate() {
         super.onCreate()
+        Prefs.listen(this, settingsListener)
         Engine.init(this)
         Updater.schedule(this)
     }
@@ -70,6 +71,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     }
 
     override fun onDestroy() {
+        Prefs.unlisten(this, settingsListener)
         isShown = false
         Engine.saveNow()
         super.onDestroy()
@@ -122,8 +124,14 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         clearCandidates()
         composingStart = -1
         shift.reset()
-        inputMode = Prefs.inputMode(this)
         if (!restarting) mode = initialMode(info)
+        keyboardView?.cancel()
+        applySettings()
+    }
+
+    /** 設定を読み込んでキーボードに反映する。 */
+    private fun applySettings() {
+        inputMode = Prefs.inputMode(this)
         composer.toggleTimeoutMs = Prefs.toggleTimeoutMs(this).toLong()
         keyboardView?.let {
             val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -135,9 +143,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             it.longPressPopup = Prefs.longPressPopup(this)
             it.showFlick = Prefs.showFlick(this)
             it.flickThreshold = Prefs.flickThresholdDp(this) * resources.displayMetrics.density
-            it.cancel()
         }
         refresh()
+    }
+
+    /** 設定画面で値を変えたら、開いているキーボードにもすぐ反映する（閉じて開き直さなくてよい）。 */
+    private val settingsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        applySettings()
     }
 
     /** 入力欄の種類から最初のキーボードを決める（数字欄は数字、メール・URL・パスワードは英字）。 */
