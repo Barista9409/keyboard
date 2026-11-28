@@ -120,15 +120,15 @@ class SettingsActivity : Activity() {
         // ---- キーの操作 ----
         col.addView(sectionTitle("キーの操作"))
         col.addView(card {
-            addView(switchRow("ポップアップを表示", "押した文字をキーの上に大きく表示", Prefs.showPopup(this@SettingsActivity)) {
+            addView(switchRow("ポップアップを表示", "いま入力される文字を色付きで強調（フリック表示がオフならキーの上に大きく）", Prefs.showPopup(this@SettingsActivity)) {
                 Prefs.setShowPopup(this@SettingsActivity, it)
             })
             addView(divider())
-            addView(switchRow("長押しでポップアップ", "少し押し続けたときだけ表示", Prefs.longPressPopup(this@SettingsActivity)) {
+            addView(switchRow("長押しでポップアップ", "十字やポップアップを、少し押し続けたときだけ出す", Prefs.longPressPopup(this@SettingsActivity)) {
                 Prefs.setLongPressPopup(this@SettingsActivity, it)
             })
             addView(divider())
-            addView(switchRow("フリックを表示", "フリック中に上下左右の文字を十字に表示", Prefs.showFlick(this@SettingsActivity)) {
+            addView(switchRow("フリックを表示", "押したとき、上下左右に入る文字を十字に出す", Prefs.showFlick(this@SettingsActivity)) {
                 Prefs.setShowFlick(this@SettingsActivity, it)
             })
             addView(divider())

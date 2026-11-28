@@ -425,8 +425,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val all = guideChars(p.key.spec) ?: return
         val shown = if (all.containsKey(dir)) dir else Flick.CENTER
         when {
-            showFlick && all.size > 1 -> guide.show(all, p.key.rect, shown)
-            // 指で隠れないよう、キーの1つ上に出す
+            // フリックを表示：上下左右の文字を十字に。ポップアップもオンなら、選んでいる文字を色付きで強調
+            showFlick && all.size > 1 -> guide.show(all, p.key.rect, shown, highlight = showPopup)
+            // ポップアップだけ：選んでいる文字を1つ、指で隠れないようキーの1つ上に大きく
             showPopup -> guide.show(mapOf(Flick.CENTER to all.getValue(shown)), p.key.rect, Flick.CENTER, above = true)
             else -> guide.dismiss()
         }

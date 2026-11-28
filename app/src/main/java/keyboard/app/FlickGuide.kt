@@ -24,10 +24,14 @@ class FlickGuide(private val anchor: View) {
         animationStyle = 0
     }
 
-    /** @param above キーの1つ上に出す（文字1つだけのポップアップのとき） */
-    fun show(chars: Map<Flick, String>, keyRect: RectF, direction: Flick, above: Boolean = false) {
+    /**
+     * @param above キーの1つ上に出す（文字1つだけのポップアップのとき）
+     * @param highlight 選んでいる方向の文字を色付きで強調する
+     */
+    fun show(chars: Map<Flick, String>, keyRect: RectF, direction: Flick, above: Boolean = false, highlight: Boolean = true) {
         view.chars = chars
         view.direction = direction
+        view.highlight = highlight
         val w = keyRect.width()
         val h = keyRect.height()
         view.cellW = w
@@ -60,6 +64,7 @@ class FlickGuide(private val anchor: View) {
     private class GuideView(context: Context) : View(context) {
         var chars: Map<Flick, String> = emptyMap()
         var direction = Flick.CENTER
+        var highlight = true
         var cellW = 0f
         var cellH = 0f
 
@@ -86,7 +91,7 @@ class FlickGuide(private val anchor: View) {
                 }
                 val inset = 2 * density
                 cell.set(col * cellW + inset, row * cellH + inset, (col + 1) * cellW - inset, (row + 1) * cellH - inset)
-                val selected = d == direction
+                val selected = highlight && d == direction
                 fill.color = if (selected) Theme.guideHighlight else Theme.charKey
                 val r = 8 * density
                 canvas.drawRoundRect(cell, r, r, fill)
