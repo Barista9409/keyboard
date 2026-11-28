@@ -166,6 +166,30 @@ class UserDictionary {
     fun export(group: DictGroup): String =
         entries(group).filter { !it.hidden }.joinToString("\n") { "${it.word}\t${it.readings.joinToString(" ")}" }
 
+    /**
+     * 英字キーボード用：「通常」グループで、読みが prefix で始まる単語（大文字・小文字は区別しない）。
+     * 読みがちょうど同じもの → よく使うもの の順。
+     */
+    fun normalByReadingPrefix(prefix: String, limit: Int = 10): List<String> {
+        if (prefix.isEmpty()) return emptyList()
+        val p = prefix.lowercase()
+        return entries.asSequence()
+            .filter { it.group == DictGroup.NORMAL && !it.hidden }
+            .mapNotNull { e ->
+                val rs = e.readings.map { it.lowercase() }
+                when {
+                    rs.any { it == p } -> e to 0
+                    rs.any { it.startsWith(p) } -> e to 1
+                    else -> null
+                }
+            }
+            .sortedWith(compareBy<Pair<DictEntry, Int>> { it.second }.thenByDescending { it.first.count }.thenBy { it.first.order })
+            .map { it.first.word }
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
     /** 使った回数をすべて 0 に戻す（お気に入りは残す）。 */
     fun resetCounts() {
         entries.forEach { it.count = 0 }

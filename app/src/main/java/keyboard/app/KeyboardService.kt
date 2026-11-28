@@ -243,7 +243,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private fun englishChanged() {
         val ic = currentInputConnection ?: return
         val word = en.toString()
-        candidates = Engine.english.candidates(word).map { Candidate(it, word.length, Candidate.Kind.PREDICTION) }
+        // 打ったそのまま → 辞書に登録した単語（読みが打った文字で始まるもの）→ 英単語の予測
+        val predicted = Engine.english.candidates(word)
+        val user = if (Engine.userDictionaryReady) Engine.dictionary.normalByReadingPrefix(word) else emptyList()
+        candidates = (predicted.take(1).map { Candidate(it, word.length, Candidate.Kind.PREDICTION) } +
+            user.map { Candidate(it, word.length, Candidate.Kind.USER) } +
+            predicted.drop(1).map { Candidate(it, word.length, Candidate.Kind.PREDICTION) })
+            .distinctBy { it.surface }
         selected = -1
         if (word.isEmpty()) {
             ic.setComposingText("", 1)
@@ -404,7 +410,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         if (en.isNotEmpty()) {
             // 英語の予測候補：単語のあとに空白を入れて確定し、覚える
             ic.commitText(c.surface + " ", 1)
-            if (!isPassword) {
+            if (!isPassword && Prefs.learning(this)) {
+                if (c.kind == Candidate.Kind.USER) Engine.dictionary.used(c.surface, DictGroup.NORMAL)
                 Engine.english.learn(c.surface)
                 Engine.saveSoon()
             }

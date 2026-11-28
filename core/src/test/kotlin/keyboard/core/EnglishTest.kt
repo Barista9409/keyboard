@@ -29,6 +29,16 @@ class EnglishTest {
     }
 
     @Test
+    fun userDictionaryWordsByEnglishReading() {
+        val d = UserDictionary()
+        d.add("taro@example.com", listOf("mail"), DictGroup.NORMAL)
+        d.add("Mail", listOf("ma"), DictGroup.NORMAL)
+        d.add("やまだ", listOf("やまだ"), DictGroup.NORMAL)
+        assertEquals(listOf("Mail", "taro@example.com"), d.normalByReadingPrefix("Ma"))
+        assertEquals(listOf("taro@example.com"), d.normalByReadingPrefix("mai"))
+    }
+
+    @Test
     fun realWordList() {
         val f = File("../data/dictionary/en_words.tsv")
         if (!f.exists()) return
