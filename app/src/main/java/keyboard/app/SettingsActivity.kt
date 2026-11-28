@@ -175,20 +175,67 @@ class SettingsActivity : Activity() {
     }
 
     private fun buildLook(col: LinearLayout) {
+        col.addView(sectionTitle("テーマ"))
+        col.addView(card { addView(themeGrid()) })
+        col.addView(sectionTitle("文字"))
         col.addView(card {
-            addView(choiceRow(
-                "テーマ",
-                ThemeChoice.entries.map { it to it.label },
-                { Prefs.theme(this@SettingsActivity) },
-                "キーボードの色。「端末に合わせる」はダークモードで自動的にダークに",
-            ) { Prefs.setTheme(this@SettingsActivity, it) })
-            addView(divider())
             addView(choiceRow(
                 "キーの文字の大きさ",
                 listOf(85 to "小さめ", 100 to "標準", 115 to "大きめ"),
                 { Prefs.keyTextPercent(this@SettingsActivity) },
             ) { Prefs.setKeyTextPercent(this@SettingsActivity, it) })
         })
+    }
+
+    /** テーマの見本を2列で並べる。押すと選ぶ。選んでいるものは枠で囲む。 */
+    private fun themeGrid(): View {
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad / 2, pad / 2, pad / 2, pad / 2)
+        }
+        val cells = mutableListOf<Pair<ThemeChoice, LinearLayout>>()
+        fun mark() {
+            val cur = Prefs.theme(this)
+            cells.forEach { (t, v) ->
+                v.background = GradientDrawable().apply {
+                    cornerRadius = 10 * dp
+                    setStroke((if (t == cur) 3 else 1) * dp.toInt().coerceAtLeast(1), if (t == cur) ACCENT else Color.rgb(0xE2, 0xE0, 0xEA))
+                    setColor(Color.WHITE)
+                }
+            }
+        }
+        ThemeChoice.entries.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEach { t ->
+                val preview = when (t) {
+                    ThemeChoice.SYSTEM -> ThemePreviewView(this, Theme.LIGHT, Theme.DARK)
+                    else -> ThemePreviewView(this, Theme.resolve(this, t))
+                }
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    val p = (6 * dp).toInt()
+                    setPadding(p, p, p, p)
+                    addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                    addView(rowText(t.label, 14f).apply {
+                        gravity = Gravity.CENTER
+                        setPadding(0, (6 * dp).toInt(), 0, 0)
+                    }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                    setOnClickListener {
+                        Prefs.setTheme(this@SettingsActivity, t)
+                        mark()
+                    }
+                }
+                cells += t to cell
+                row.addView(cell, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
+                    val m = (4 * dp).toInt()
+                    setMargins(m, m, m, m)
+                })
+            }
+            if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            grid.addView(row)
+        }
+        mark()
+        return grid
     }
 
     private fun buildKeys(col: LinearLayout) {
