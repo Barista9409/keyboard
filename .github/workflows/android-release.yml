@@ -82,7 +82,21 @@ jobs:
             echo "Settings > Secrets and variables > Actions の「Repository secrets」に KEYBOARD_KEYSTORE_BASE64 / KEYBOARD_KEYSTORE_PASSWORD / KEYBOARD_KEY_PASSWORD を登録してください"
             exit 1
           fi
-          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/keyboard-release.jks"
+          # base64 に使わない文字（スマホでのコピーで混ざる空白・改行・全角文字など）を取り除く
+          clean=$(printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=')
+          echo "KEYSTORE_B64 の文字数: 登録値 ${#KEYSTORE_B64} → 整理後 ${#clean}（正しくは 5648）"
+          if ! printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/keyboard-release.jks" 2>/dev/null; then
+            echo "KEYBOARD_KEYSTORE_BASE64 を鍵ファイルに戻せません。途中で切れている可能性があります。Keywords の SECRETS.md から全体をコピーし直してください"
+            exit 1
+          fi
+          # 戻した鍵が正しいか（SHA-256 指紋が Keywords に記録したものと同じか）
+          fp=$(keytool -list -v -keystore "$RUNNER_TEMP/keyboard-release.jks" -storepass "$STORE_PW" -alias keyboard 2>&1 | sed -n 's/.*SHA256: //p' | head -1)
+          expected="9F:D4:91:A6:0E:F5:F2:A9:28:7A:2A:0B:24:44:F6:16:5B:38:0A:F0:E4:8C:E3:D9:CF:0A:25:3F:B5:B5:BF:D5"
+          if [ "$fp" != "$expected" ]; then
+            echo "鍵の指紋が違うか、パスワードが合いません（読めた指紋: ${fp:-なし}）"
+            exit 1
+          fi
+          echo "鍵の指紋 OK"
 
       - name: テストと署名付き APK のビルド
         if: steps.ver.outputs.skip == 'false'
