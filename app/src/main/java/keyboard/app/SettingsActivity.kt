@@ -319,11 +319,12 @@ class SettingsActivity : Activity() {
 
     private fun buildAutofill(col: LinearLayout) {
         col.addView(card {
-            addView(switchRow(
-                "ログイン情報をキーボードに出す",
-                "ログイン欄で、パスワード管理アプリのログイン情報を候補バーの場所に出す。タップで入力",
-                Prefs.inlineAutofill(this@SettingsActivity),
-            ) { Prefs.setInlineAutofill(this@SettingsActivity, it) })
+            addView(choiceRow(
+                "ログイン情報の出し方",
+                listOf("list" to "入力欄の下に一覧（Simeji と同じ）", "bar" to "キーボードの候補バー"),
+                { Prefs.loginStyle(this@SettingsActivity) },
+                "パスワード管理アプリのログイン情報をどこに出すか。候補バーは Chrome などでは出ないことがある",
+            ) { Prefs.setLoginStyle(this@SettingsActivity, it) })
             addView(divider())
             addView(choiceRow(
                 "パスワード欄のボタン",
@@ -373,9 +374,9 @@ class SettingsActivity : Activity() {
         col.addView(card {
             addView(rowText(
                 "1. 「自動入力サービスを選ぶ」で、使うパスワード管理（Bitwarden か Google）を選ぶ\n" +
-                    "2. Bitwarden の場合は、Bitwarden の設定 →「自動入力」→「インライン自動入力を使う」をオンにする\n" +
-                    "※ Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」も必要\n" +
-                    "3. アプリのログイン欄をタップすると、候補バーの場所にログイン情報が出る",
+                    "2. Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」にする\n" +
+                    "3. ログイン欄をタップすると、欄の下にログイン情報の一覧が出る\n" +
+                    "※「キーボードの候補バー」にした場合は、Bitwarden の設定 →「自動入力」→「インライン自動入力を使う」もオンにする",
                 14f,
             ).apply { setPadding(pad, pad, pad, pad); setLineSpacing(0f, 1.3f) })
         })
@@ -460,7 +461,7 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
             addView(divider())
-            addView(linkRow(Section.AUTOFILL.label, "ログイン情報${onOff(Prefs.inlineAutofill(c))}・認証コード${onOff(Prefs.otpFromNotifications(c) || Prefs.otpFromClipboard(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
+            addView(linkRow(Section.AUTOFILL.label, "ログイン情報：${if (Prefs.inlineAutofill(c)) "候補バー" else "一覧"}・認証コード${onOff(Prefs.otpFromNotifications(c) || Prefs.otpFromClipboard(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
         })
         root.addView(sectionTitle("辞書とアプリ"))
         root.addView(card {

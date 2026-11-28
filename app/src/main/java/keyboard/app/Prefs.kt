@@ -110,9 +110,13 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
-    /** ログイン欄で、パスワード管理アプリのログイン情報を候補バーに出す（インライン自動入力）。 */
-    fun inlineAutofill(context: Context) = sp(context).getBoolean("inline_autofill", true)
-    fun setInlineAutofill(context: Context, on: Boolean) = sp(context).edit().putBoolean("inline_autofill", on).apply()
+    /**
+     * ログイン情報の出し方：list＝入力欄の下に一覧（Simeji と同じ。Android／Chrome が出す）、
+     * bar＝キーボードの候補バー（インライン自動入力。Chrome などでは出ないことがある）。
+     */
+    fun loginStyle(context: Context) = sp(context).getString("login_style", "list") ?: "list"
+    fun setLoginStyle(context: Context, v: String) = sp(context).edit().putString("login_style", v).apply()
+    fun inlineAutofill(context: Context) = loginStyle(context) == "bar"
 
     /** パスワード欄の候補バーに出す「開く」ボタン：bitwarden／google／none。 */
     fun passwordButton(context: Context) = sp(context).getString("password_button", "bitwarden") ?: "bitwarden"
