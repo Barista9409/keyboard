@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
@@ -18,20 +19,59 @@ import keyboard.core.InputMode
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** 12キーのかなキーボード。キーの配置・描画・タッチ処理を行う。 */
+/** かな・英字・数字のキーボード。キーの配置・描画・タッチ処理を行う。 */
 @SuppressLint("ViewConstructor")
 class KeyboardView(context: Context, private val listener: Listener) : View(context) {
 
     interface Listener {
         fun onKana(spec: KeySpec.Kana, direction: Flick)
+        fun onText(spec: KeySpec.Text, direction: Flick)
         fun onAction(action: Action)
 
         /** 長押しされたとき。処理したら true。 */
         fun onLongPress(action: Action): Boolean
     }
 
+    var kind: LayoutKind = LayoutKind.KANA
+        set(value) {
+            if (field != value) {
+                field = value
+                cancel()
+                keys = KeyLayout.keys(value)
+                layoutKeys()
+                invalidate()
+            }
+        }
+
     /** 入力中かどうか（入力中は一部のキーの表示が変わる）。 */
     var composing = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** ⇧ が押されている（大文字）か。 */
+    var shifted = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** 大文字が固定されているか。 */
+    var capsLock = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** 数字キーボードの「戻る」キーに表示する文字（あいう／abc）。 */
+    var backLabel: String = "あいう"
         set(value) {
             if (field != value) {
                 field = value
@@ -57,7 +97,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
         }
 
-    private val keys = KeyLayout.kanaKeys()
+    private var keys = KeyLayout.keys(kind)
     private val density = resources.displayMetrics.density
     private val gap = 3f * density
     private val outerPad = 4f * density
@@ -107,10 +147,11 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         return h * ratio / KeyLayout.ROWS
     }
 
+    /** キーボード全体の高さ（記号パネルも同じ高さにする）。 */
+    fun keyboardHeight(): Int = (rowHeight() * KeyLayout.ROWS + outerPad * 2).toInt()
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val width = MeasureSpec.getSize(widthMeasureSpec)
-        val height = (rowHeight() * KeyLayout.ROWS + outerPad * 2).toInt()
-        setMeasuredDimension(width, height)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), keyboardHeight())
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -119,18 +160,28 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     }
 
     private fun layoutKeys() {
+        if (width == 0 || height == 0) return
         val (sw, sh) = screenSize()
         val innerW = width - outerPad * 2
         val rowH = (height - outerPad * 2) / KeyLayout.ROWS
-        val (xs, colW) = KeyLayout.columns(innerW, isLandscape, landscapeLayout, minOf(sw, sh).toFloat())
-        for (k in keys) {
-            val x = outerPad + xs[k.col]
-            val y = outerPad + k.row * rowH
-            k.hit.set(x, y, x + colW, y + rowH)
-            k.rect.set(x + gap, y + gap, x + colW - gap, y + rowH - gap)
+        if (kind == LayoutKind.ALPHA) {
+            val unit = innerW / KeyLayout.ALPHA_UNITS
+            for (k in keys) {
+                val x = outerPad + k.ux * unit
+                val y = outerPad + k.row * rowH
+                k.hit.set(x, y, x + k.uw * unit, y + rowH)
+            }
+        } else {
+            val (xs, colW) = KeyLayout.columns(innerW, isLandscape, landscapeLayout, minOf(sw, sh).toFloat())
+            for (k in keys) {
+                val x = outerPad + xs[k.col]
+                val y = outerPad + k.row * rowH
+                k.hit.set(x, y, x + colW, y + rowH)
+            }
         }
-        // 端のキーは外側の余白もタッチ範囲に含める
         for (k in keys) {
+            k.rect.set(k.hit.left + gap, k.hit.top + gap, k.hit.right - gap, k.hit.bottom - gap)
+            // 端のキーは外側の余白もタッチ範囲に含める
             if (k.row == 0) k.hit.top = 0f
             if (k.row == KeyLayout.ROWS - 1) k.hit.bottom = height.toFloat()
         }
@@ -145,7 +196,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun drawKey(canvas: Canvas, k: Key, pressed: Boolean) {
         val spec = k.spec
-        val isChar = spec is KeySpec.Kana || (spec is KeySpec.Func && spec.action == Action.FACE_MOD)
+        val isChar = spec is KeySpec.Kana || spec is KeySpec.Text ||
+            (spec is KeySpec.Func && (spec.action == Action.FACE_MOD || spec.action == Action.SPACE))
         val isEnter = spec is KeySpec.Func && spec.action == Action.ENTER
         val color = when {
             isChar -> if (pressed) Theme.charKeyPressed else Theme.charKey
@@ -164,6 +216,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             is KeySpec.Kana -> {
                 if (spec.key.id == "punct") drawPunctLabel(canvas, r, big) else drawText(canvas, spec.label, r, big)
             }
+            is KeySpec.Text -> drawTextKey(canvas, spec, r)
             is KeySpec.Func -> drawFuncLabel(canvas, spec.action, r, mid)
         }
     }
@@ -174,6 +227,22 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val fm = textPaint.fontMetrics
         val y = r.centerY() - (fm.ascent + fm.descent) / 2 + dy
         canvas.drawText(s, r.centerX() + dx, y, textPaint)
+    }
+
+    /** 英字・数字キー：中央に大きく、フリックで入る文字を小さく灰色で。 */
+    private fun drawTextKey(canvas: Canvas, spec: KeySpec.Text, r: RectF) {
+        val h = r.height()
+        val label = if (spec.letter) (if (shifted) spec.center.uppercase() else spec.center.lowercase()) else spec.center
+        if (kind == LayoutKind.ALPHA) {
+            drawText(canvas, label, r, h * 0.42f, dy = h * 0.08f)
+            spec.chars[Flick.UP]?.let { drawText(canvas, it, r, h * 0.20f, Theme.subText, dy = -h * 0.30f) }
+        } else {
+            drawText(canvas, label, r, h * 0.40f)
+            val small = h * 0.20f
+            spec.chars[Flick.LEFT]?.let { drawText(canvas, it, r, small, Theme.subText, dx = -r.width() * 0.33f) }
+            spec.chars[Flick.UP]?.let { drawText(canvas, it, r, small, Theme.subText, dy = -h * 0.32f) }
+            spec.chars[Flick.RIGHT]?.let { drawText(canvas, it, r, small, Theme.subText, dx = r.width() * 0.33f) }
+        }
     }
 
     private fun drawPunctLabel(canvas: Canvas, r: RectF, size: Float) {
@@ -190,14 +259,17 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             Action.LEFT -> drawText(canvas, "←", r, size * 1.1f)
             Action.RIGHT -> drawText(canvas, "→", r, size * 1.1f)
             Action.NUM_KANA -> drawText(canvas, if (composing) "カナ" else "123", r, size)
+            Action.NUMBER -> drawText(canvas, "123", r, size)
+            Action.NUM_BACK -> drawText(canvas, backLabel, r, size)
             Action.MODE -> {
-                // 「あ」を赤、「A」を黒
+                // 今のモードの文字を赤くする（かな：「あ」が赤、英字：「A」が赤）
+                val alpha = kind == LayoutKind.ALPHA
                 textPaint.textSize = size * 1.1f
                 val wa = textPaint.measureText("あ")
                 val wA = textPaint.measureText("A")
                 val total = wa + wA
-                drawText(canvas, "あ", r, size * 1.1f, Theme.accent, dx = -total / 2 + wa / 2)
-                drawText(canvas, "A", r, size * 1.1f, Theme.text, dx = total / 2 - wA / 2)
+                drawText(canvas, "あ", r, size * 1.1f, if (alpha) Theme.text else Theme.accent, dx = -total / 2 + wa / 2)
+                drawText(canvas, "A", r, size * 1.1f, if (alpha) Theme.accent else Theme.text, dx = total / 2 - wA / 2)
             }
             Action.FACE_MOD -> if (composing) {
                 drawText(canvas, "小", r, size * 1.1f, dx = -size * 0.2f, dy = size * 0.15f)
@@ -207,6 +279,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             }
             Action.BACKSPACE -> Icons.backspace(canvas, r, size, iconPaint)
             Action.SPACE_CONVERT -> if (composing) drawText(canvas, "変換", r, size) else Icons.space(canvas, r, size, iconPaint)
+            Action.SPACE -> Icons.space(canvas, r, size, iconPaint)
+            Action.SHIFT -> drawShift(canvas, r, size)
             Action.ENTER -> {
                 val label = enterLabel
                 if (composing || label == null) Icons.enter(canvas, r, size, iconPaint) else drawText(canvas, label, r, size)
@@ -214,13 +288,41 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
     }
 
+    /** ⇧：オフは線、大文字は塗りつぶし、固定は塗りつぶし＋下線。 */
+    private fun drawShift(canvas: Canvas, r: RectF, size: Float) {
+        val cx = r.centerX()
+        val cy = r.centerY()
+        val w = size * 1.1f
+        val h = size * 1.0f
+        val top = cy - h / 2
+        val mid = cy
+        val bottom = cy + h * 0.35f
+        val stem = w * 0.22f
+        val p = Path().apply {
+            moveTo(cx, top)
+            lineTo(cx + w / 2, mid)
+            lineTo(cx + stem, mid)
+            lineTo(cx + stem, bottom)
+            lineTo(cx - stem, bottom)
+            lineTo(cx - stem, mid)
+            lineTo(cx - w / 2, mid)
+            close()
+        }
+        if (shifted) {
+            fill.color = Theme.text
+            canvas.drawPath(p, fill)
+        } else {
+            canvas.drawPath(p, iconPaint)
+        }
+        if (capsLock) {
+            val y = bottom + h * 0.2f
+            canvas.drawLine(cx - stem, y, cx + stem, y, iconPaint)
+        }
+    }
+
     // ---- タッチ ----
 
-    private fun keyAt(x: Float, y: Float): Key? {
-        keys.firstOrNull { it.hit.contains(x, y) }?.let { return it }
-        // すき間（横向きの空いた部分など）は反応しない
-        return null
-    }
+    private fun keyAt(x: Float, y: Float): Key? = keys.firstOrNull { it.hit.contains(x, y) }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -231,6 +333,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 val i = e.actionIndex
                 val x = e.getX(i)
                 val y = e.getY(i)
+                // すき間（横向きの空いた部分など）は反応しない
                 val key = keyAt(x, y) ?: return true
                 startPress(Press(e.getPointerId(i), key, x, y))
             }
@@ -253,15 +356,28 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         return true
     }
 
+    /** フリックガイドに出す文字。英字は ⇧ に合わせる。 */
+    private fun guideChars(spec: KeySpec): Map<Flick, String>? = when (spec) {
+        is KeySpec.Kana -> if (inputMode.flickEnabled) spec.chars else null
+        is KeySpec.Text -> if (spec.letter) {
+            spec.chars.mapValues { (d, c) -> if (d == Flick.CENTER) (if (shifted) c.uppercase() else c.lowercase()) else c }
+        } else {
+            spec.chars
+        }
+        is KeySpec.Func -> null
+    }
+
     private fun startPress(p: Press) {
         press = p
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        val spec = p.key.spec
-        if (spec is KeySpec.Kana && inputMode.flickEnabled) {
-            guide.show(spec.key, p.key.rect, Flick.CENTER)
-        }
-        if (spec is KeySpec.Func) {
-            when (spec.action) {
+        when (val spec = p.key.spec) {
+            is KeySpec.Kana, is KeySpec.Text -> {
+                guideChars(spec)?.let { guide.show(it, p.key.rect, Flick.CENTER) }
+                if (spec is KeySpec.Text && spec.chars.containsKey(Flick.UP)) {
+                    handler.postDelayed(longPress, LONG_PRESS_MS)
+                }
+            }
+            is KeySpec.Func -> when (spec.action) {
                 // 押した瞬間に1回、長押しで連続
                 Action.BACKSPACE, Action.LEFT, Action.RIGHT -> {
                     listener.onAction(spec.action)
@@ -285,16 +401,27 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private val longPress = Runnable {
         val p = press ?: return@Runnable
-        val spec = p.key.spec as? KeySpec.Func ?: return@Runnable
-        if (listener.onLongPress(spec.action)) {
-            p.consumed = true
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        when (val spec = p.key.spec) {
+            // 英字・数字の長押し：小さく書かれた文字（上フリックの文字）を入れる
+            is KeySpec.Text -> if (p.direction == Flick.CENTER) {
+                p.consumed = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                guideChars(spec)?.let { guide.show(it, p.key.rect, Flick.UP) }
+                listener.onText(spec, Flick.UP)
+            }
+            is KeySpec.Func -> if (listener.onLongPress(spec.action)) {
+                p.consumed = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
+            is KeySpec.Kana -> Unit
         }
     }
 
     private fun updateDirection(p: Press, x: Float, y: Float) {
-        val spec = p.key.spec as? KeySpec.Kana ?: return
-        if (!inputMode.flickEnabled) return
+        if (p.consumed) return
+        val spec = p.key.spec
+        val flickable = (spec is KeySpec.Kana && inputMode.flickEnabled) || spec is KeySpec.Text
+        if (!flickable) return
         val dx = x - p.downX
         val dy = y - p.downY
         val dir = when {
@@ -304,7 +431,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
         if (dir != p.direction) {
             p.direction = dir
-            guide.show(spec.key, p.key.rect, dir)
+            if (dir != Flick.CENTER) handler.removeCallbacks(longPress)
+            val shown = if (spec is KeySpec.Text && !spec.chars.containsKey(dir)) Flick.CENTER else dir
+            guideChars(spec)?.let { guide.show(it, p.key.rect, shown) }
         }
     }
 
@@ -316,6 +445,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (!p.consumed) {
             when (val spec = p.key.spec) {
                 is KeySpec.Kana -> listener.onKana(spec, p.direction)
+                is KeySpec.Text -> listener.onText(spec, p.direction)
                 is KeySpec.Func -> listener.onAction(spec.action)
             }
         }

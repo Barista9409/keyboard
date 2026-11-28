@@ -1,6 +1,7 @@
 package keyboard.app
 
 import android.graphics.RectF
+import keyboard.core.Flick
 import keyboard.core.KanaKey
 import keyboard.core.KanaTable
 
@@ -14,27 +15,59 @@ enum class Action {
     /** → */
     RIGHT,
 
-    /** 入力していないとき「123」、入力中は「カナ」 */
+    /** かな：入力していないとき「123」、入力中は「カナ」 */
     NUM_KANA,
 
-    /** あA */
+    /** 英字の「123」 */
+    NUMBER,
+
+    /** 数字キーボードから かな／英字 に戻る */
+    NUM_BACK,
+
+    /** あA（かな ⇄ 英字） */
     MODE,
 
     /** 入力していないとき「^_^」、入力中は「小゛゜」 */
     FACE_MOD,
     BACKSPACE,
 
-    /** 入力していないとき「空白」、入力中は「変換」 */
+    /** かな：入力していないとき「空白」、入力中は「変換」 */
     SPACE_CONVERT,
+
+    /** 英字・数字の空白 */
+    SPACE,
+    SHIFT,
     ENTER,
 }
 
+/** キーボードの種類。 */
+enum class LayoutKind { KANA, ALPHA, NUMBER }
+
 sealed class KeySpec {
-    class Kana(val key: KanaKey, val label: String) : KeySpec()
+    /** かなキー（未確定文字列に入る）。 */
+    class Kana(val key: KanaKey, val label: String) : KeySpec() {
+        val chars: Map<Flick, String> = Flick.entries.mapNotNull { d -> key.charFor(d)?.let { d to it } }.toMap()
+    }
+
+    /**
+     * そのまま入力される文字キー（英字・数字）。
+     * @param chars 方向ごとの文字（CENTER は必須）
+     * @param letter 英字（⇧ で大文字になる）
+     */
+    class Text(val chars: Map<Flick, String>, val letter: Boolean = false) : KeySpec() {
+        val center: String get() = chars.getValue(Flick.CENTER)
+        fun charFor(d: Flick): String = chars[d] ?: center
+    }
+
     class Func(val action: Action) : KeySpec()
 }
 
-class Key(val spec: KeySpec, val col: Int, val row: Int) {
+/**
+ * @param col 5列の格子のときの列（かな・数字）
+ * @param ux 英字キーボードのときの左端（キー1個分を1とした単位）
+ * @param uw 英字キーボードのときの幅（同じ単位）
+ */
+class Key(val spec: KeySpec, val row: Int, val col: Int = -1, val ux: Float = 0f, val uw: Float = 1f) {
     /** 描画する範囲。 */
     val rect = RectF()
 
@@ -49,6 +82,9 @@ object KeyLayout {
     const val COLS = 5
     const val ROWS = 4
 
+    /** 英字キーボードの1段の幅（キー1個分を1とした単位）。 */
+    const val ALPHA_UNITS = 10f
+
     /** 縦向き：キー部分の高さ（画面の高さに対する割合）。 */
     const val PORTRAIT_HEIGHT_RATIO = 0.26f
 
@@ -58,9 +94,25 @@ object KeyLayout {
     /** 横向き：1列の幅（画面の短い辺に対する割合）。縦向きのキーとほぼ同じ実寸。 */
     const val LANDSCAPE_COL_RATIO = 0.21f
 
+    fun keys(kind: LayoutKind): List<Key> = when (kind) {
+        LayoutKind.KANA -> kanaKeys()
+        LayoutKind.ALPHA -> alphaKeys()
+        LayoutKind.NUMBER -> numberKeys()
+    }
+
+    private fun f(a: Action, c: Int, r: Int) = Key(KeySpec.Func(a), r, c)
+
+    private fun flick(center: String, left: String? = null, up: String? = null, right: String? = null, down: String? = null) =
+        buildMap {
+            put(Flick.CENTER, center)
+            left?.let { put(Flick.LEFT, it) }
+            up?.let { put(Flick.UP, it) }
+            right?.let { put(Flick.RIGHT, it) }
+            down?.let { put(Flick.DOWN, it) }
+        }
+
     fun kanaKeys(): List<Key> {
-        fun k(key: KanaKey, label: String, c: Int, r: Int) = Key(KeySpec.Kana(key, label), c, r)
-        fun f(a: Action, c: Int, r: Int) = Key(KeySpec.Func(a), c, r)
+        fun k(key: KanaKey, label: String, c: Int, r: Int) = Key(KeySpec.Kana(key, label), r, c)
         return listOf(
             f(Action.SYMBOL, 0, 0), k(KanaTable.A, "あ", 1, 0), k(KanaTable.KA, "か", 2, 0), k(KanaTable.SA, "さ", 3, 0), f(Action.BACKSPACE, 4, 0),
             f(Action.LEFT, 0, 1), k(KanaTable.TA, "た", 1, 1), k(KanaTable.NA, "な", 2, 1), k(KanaTable.HA, "は", 3, 1), f(Action.RIGHT, 4, 1),
@@ -69,8 +121,43 @@ object KeyLayout {
         )
     }
 
+    /** 数字テンキー。数字キーは左・上・右フリックで記号が入る。 */
+    fun numberKeys(): List<Key> {
+        fun n(c: Int, r: Int, center: String, left: String, up: String, right: String) =
+            Key(KeySpec.Text(flick(center, left, up, right)), r, c)
+        return listOf(
+            f(Action.SYMBOL, 0, 0), n(1, 0, "1", "☆", "♪", "→"), n(2, 0, "2", "¥", "$", "€"), n(3, 0, "3", "%", "°", "#"), f(Action.BACKSPACE, 4, 0),
+            f(Action.LEFT, 0, 1), n(1, 1, "4", "○", "*", "・"), n(2, 1, "5", "+", "×", "÷"), n(3, 1, "6", "<", "=", ">"), f(Action.RIGHT, 4, 1),
+            f(Action.NUM_BACK, 0, 2), n(1, 2, "7", "「", "」", ":"), n(2, 2, "8", "〒", "々", "〆"), n(3, 2, "9", "^", "|", "\\"), f(Action.SPACE, 4, 2),
+            f(Action.MODE, 0, 3), n(1, 3, "(", ")", "[", "]"), n(2, 3, "0", "〜", "…", "@"), n(3, 3, ".", ",", "-", "/"), f(Action.ENTER, 4, 3),
+        )
+    }
+
+    /** 英字 QWERTY（Simeji と同じ配置）。小さい文字は上フリックか長押しで入る。 */
+    fun alphaKeys(): List<Key> {
+        val keys = mutableListOf<Key>()
+        fun row(r: Int, start: Float, letters: String, ups: String) {
+            for (i in letters.indices) {
+                val spec = KeySpec.Text(flick(letters[i].toString(), up = ups[i].toString()), letter = letters[i].isLetter())
+                keys += Key(spec, r, ux = start + i, uw = 1f)
+            }
+        }
+        row(0, 0f, "qwertyuiop", "1234567890")
+        row(1, 0f, "asdfghjkl\"", "@#%'*+-_[]")
+        keys += Key(KeySpec.Func(Action.SHIFT), 2, ux = 0f, uw = 1.5f)
+        row(2, 1.5f, "zxcvbnm", "/():;~^")
+        keys += Key(KeySpec.Func(Action.BACKSPACE), 2, ux = 8.5f, uw = 1.5f)
+        keys += Key(KeySpec.Func(Action.MODE), 3, ux = 0f, uw = 1.5f)
+        keys += Key(KeySpec.Func(Action.NUMBER), 3, ux = 1.5f, uw = 1.5f)
+        keys += Key(KeySpec.Text(flick(",", up = "!")), 3, ux = 3f, uw = 1f)
+        keys += Key(KeySpec.Func(Action.SPACE), 3, ux = 4f, uw = 3f)
+        keys += Key(KeySpec.Text(flick(".", up = "?")), 3, ux = 7f, uw = 1f)
+        keys += Key(KeySpec.Func(Action.ENTER), 3, ux = 8f, uw = 2f)
+        return keys
+    }
+
     /**
-     * 各列の左端の x 座標と列の幅を返す。
+     * 5列の格子（かな・数字）で、各列の左端の x 座標と列の幅を返す。
      *
      * @param shortSide 画面の短い辺の長さ（px）
      */

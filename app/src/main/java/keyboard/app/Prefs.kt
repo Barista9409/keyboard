@@ -32,6 +32,16 @@ object Prefs {
         sp(context).edit().putLong("last_seen_version", code).apply()
     }
 
+    /** 最近使った記号（新しい順）。 */
+    fun recentSymbols(context: Context): List<String> =
+        sp(context).getString("recent_symbols", null)?.split(SEP)?.filter { it.isNotEmpty() }.orEmpty()
+
+    fun setRecentSymbols(context: Context, list: List<String>) {
+        sp(context).edit().putString("recent_symbols", list.joinToString(SEP)).apply()
+    }
+
+    private const val SEP = "\u0001"
+
     fun landscapeLayout(context: Context): LandscapeLayout =
         runCatching { LandscapeLayout.valueOf(sp(context).getString(KEY_LANDSCAPE_LAYOUT, null)!!) }
             .getOrDefault(LandscapeLayout.SPLIT_RIGHT)

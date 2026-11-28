@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.PopupWindow
 import keyboard.core.Flick
-import keyboard.core.KanaKey
 
 /**
  * フリックガイド。押したキーを中心に、上下左右の文字を十字に表示する。
@@ -25,8 +24,8 @@ class FlickGuide(private val anchor: View) {
         animationStyle = 0
     }
 
-    fun show(key: KanaKey, keyRect: RectF, direction: Flick) {
-        view.key = key
+    fun show(chars: Map<Flick, String>, keyRect: RectF, direction: Flick) {
+        view.chars = chars
         view.direction = direction
         val w = keyRect.width()
         val h = keyRect.height()
@@ -58,7 +57,7 @@ class FlickGuide(private val anchor: View) {
 
     @SuppressLint("ViewConstructor")
     private class GuideView(context: Context) : View(context) {
-        var key: KanaKey? = null
+        var chars: Map<Flick, String> = emptyMap()
         var direction = Flick.CENTER
         var cellW = 0f
         var cellH = 0f
@@ -74,9 +73,8 @@ class FlickGuide(private val anchor: View) {
         private val cell = RectF()
 
         override fun onDraw(canvas: Canvas) {
-            val k = key ?: return
             for (d in Flick.entries) {
-                val c = k.charFor(d) ?: continue
+                val c = chars[d] ?: continue
                 val (col, row) = when (d) {
                     Flick.CENTER -> 1 to 1
                     Flick.LEFT -> 0 to 1
