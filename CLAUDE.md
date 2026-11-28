@@ -1,4 +1,4 @@
-# keyboard
+# keyboard（アプリ名：もじもじ）
 
 Simeji の代わりの自作日本語キーボード（Android IME）。仕様は `docs/SPEC.md`。
 

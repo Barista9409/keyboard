@@ -42,7 +42,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "キーボードの設定"
+        title = "もじもじの設定"
         updater = Updater.get(this)
         Updater.schedule(this)
         Engine.init(this)
@@ -312,7 +312,7 @@ class SettingsActivity : Activity() {
             val allowed = OtpStore.listenerAllowed(this@SettingsActivity)
             addView(linkRow(
                 if (allowed) "通知へのアクセス：許可済み" else "通知へのアクセスを許可する",
-                if (allowed) "変えるときは Android の設定で" else "「キーボードの認証コード入力」をオンにしてください",
+                if (allowed) "変えるときは Android の設定で" else "「もじもじの認証コード入力」をオンにしてください",
             ) {
                 runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             })

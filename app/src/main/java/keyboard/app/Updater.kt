@@ -367,7 +367,7 @@ class UpdateJobService : JobService() {
                     KeyboardService.isShown -> Unit
                     u.canInstall() -> u.install(file)
                     else -> Updater.notify(
-                        this, "キーボード ${r.versionName} があります", "タップして更新してください",
+                        this, "もじもじ ${r.versionName} があります", "タップして更新してください",
                         Intent(this, SettingsActivity::class.java),
                     )
                 }
@@ -395,7 +395,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                     ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: Exception) {
                 }
-                Updater.notify(ctx, "キーボードを更新します", "タップしてインストールを確認してください", confirm)
+                Updater.notify(ctx, "もじもじを更新します", "タップしてインストールを確認してください", confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // 新しい版で起動し直す
             else -> Updater.get(ctx).onInstallFailed(

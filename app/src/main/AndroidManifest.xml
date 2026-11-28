@@ -54,7 +54,7 @@
         <service
             android:name=".OtpListenerService"
             android:exported="true"
-            android:label="キーボードの認証コード入力"
+            android:label="もじもじの認証コード入力"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

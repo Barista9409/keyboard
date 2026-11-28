@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Keyboard</string>
-    <string name="ime_name">Keyboard</string>
+    <string name="app_name">もじもじ</string>
+    <string name="ime_name">もじもじ</string>
     <string name="subtype_ja">日本語・英語</string>
 </resources>

@@ -116,7 +116,7 @@ jobs:
           # アプリはこれを読んで新しい版を知る（GitHub API と違い回数制限がない）
           cp dist/keyboard-*.json dist/Keyboard.json
           gh release create "$TAG" dist/keyboard-*.apk dist/keyboard-*.json dist/Keyboard.apk dist/Keyboard.json \
-            --target "$GITHUB_SHA" --title "Keyboard $TAG" --notes-file app/release-notes.txt
+            --target "$GITHUB_SHA" --title "もじもじ $TAG" --notes-file app/release-notes.txt
 
       - name: 鍵を消す
         if: always()
