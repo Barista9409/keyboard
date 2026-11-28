@@ -9,16 +9,18 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.Toast
+import keyboard.core.Candidate
 import keyboard.core.Composer
+import keyboard.core.DictGroup
 import keyboard.core.Flick
 import keyboard.core.InputMode
 import keyboard.core.ShiftState
 import keyboard.core.Symbols
 
-class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel.Listener {
+class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.Listener {
 
     /** 画面に出すキーボード。 */
-    private enum class Mode { KANA, ALPHA, NUMBER, SYMBOL }
+    private enum class Mode { KANA, ALPHA, NUMBER, SYMBOL, KAOMOJI }
 
     private val composer = Composer()
     private val shift = ShiftState()
@@ -27,18 +29,29 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
     /** 今のキーボード。 */
     private var mode = Mode.KANA
 
-    /** 文字のキーボード（かな か 英字）。数字・記号から戻るときはここに戻る。 */
+    /** 文字のキーボード（かな か 英字）。数字・記号・顔文字から戻るときはここに戻る。 */
     private var textMode = Mode.KANA
 
     private var keyboardView: KeyboardView? = null
     private var candidateBar: CandidateBar? = null
-    private var symbolPanel: SymbolPanel? = null
+    private var symbolPanel: ItemPanel? = null
+    private var kaomojiPanel: ItemPanel? = null
+
+    /** 今の入力に対する変換候補と、選んでいる候補（-1 = まだ選んでいない）。 */
+    private var candidates: List<Candidate> = emptyList()
+    private var selected = -1
+
+    /** 候補の一覧を開いているか。 */
+    private var expanded = false
 
     /** 未確定文字列がアプリの入力欄のどこから始まっているか（不明なら -1）。 */
     private var composingStart = -1
 
+    private val engine get() = Engine.engine
+
     override fun onCreate() {
         super.onCreate()
+        Engine.init(this)
         Updater.schedule(this)
     }
 
@@ -54,16 +67,29 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
 
     override fun onDestroy() {
         isShown = false
+        Engine.saveNow()
         super.onDestroy()
     }
 
     override fun onCreateInputView(): View {
         val kv = KeyboardView(this, this)
-        val bar = CandidateBar(this) { onCandidate(it) }
-        val panel = SymbolPanel(this, this)
+        val bar = CandidateBar(this, { commitCandidate(it) }, { toggleExpand() })
+        val symbols = ItemPanel(this, this, itemTextSp = 20f).apply {
+            categoriesProvider = {
+                listOf("最近" to Prefs.recentSymbols(this@KeyboardService).ifEmpty { Symbols.defaultRecent }) +
+                    Symbols.categories.map { it.name to it.items }
+            }
+        }
+        val kaomoji = ItemPanel(this, this, itemTextSp = 16f).apply {
+            categoriesProvider = {
+                val d = Engine.dictionary
+                listOf("よく使う" to d.frequentKaomoji()) + d.kaomojiCategories.map { it to d.kaomojiIn(it) }
+            }
+        }
         keyboardView = kv
         candidateBar = bar
-        symbolPanel = panel
+        symbolPanel = symbols
+        kaomojiPanel = kaomoji
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         val match = LinearLayout.LayoutParams.MATCH_PARENT
         return LinearLayout(this).apply {
@@ -71,7 +97,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
             setBackgroundColor(Theme.background)
             addView(bar, LinearLayout.LayoutParams(match, wrap))
             addView(kv, LinearLayout.LayoutParams(match, wrap))
-            addView(panel, LinearLayout.LayoutParams(match, wrap))
+            addView(symbols, LinearLayout.LayoutParams(match, wrap))
+            addView(kaomoji, LinearLayout.LayoutParams(match, wrap))
         }
     }
 
@@ -81,6 +108,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         composer.clear()
+        clearCandidates()
         composingStart = -1
         shift.reset()
         inputMode = Prefs.inputMode(this)
@@ -107,9 +135,19 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
         }
     }
 
+    /** パスワード欄では学習しない。 */
+    private val isPassword: Boolean
+        get() {
+            val t = currentInputEditorInfo?.inputType ?: return false
+            val v = t and InputType.TYPE_MASK_VARIATION
+            return (t and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+                (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+        }
+
     override fun onFinishInputView(finishingInput: Boolean) {
-        commitComposing()
+        commitRaw()
         keyboardView?.cancel()
+        Engine.saveNow()
         super.onFinishInputView(finishingInput)
     }
 
@@ -125,6 +163,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
             newSelStart < candidatesStart || newSelStart > candidatesEnd
         if (outside) {
             composer.clear()
+            clearCandidates()
             composingStart = -1
             currentInputConnection?.finishComposingText()
             refresh()
@@ -134,15 +173,15 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
     // ---- キー操作 ----
 
     override fun onKana(spec: KeySpec.Kana, direction: Flick) {
-        // 候補（カタカナなど）を選んだ後に続けて打ったら、選んだ候補で確定してから入力する
-        if (composer.selected != 0) commitComposing()
+        // 候補を選んだ後に続けて打ったら、選んだ候補で確定してから入力する
+        if (selected >= 0) commitCandidate(selected)
         composer.flick(spec.key, direction, inputMode)
-        updateComposing()
+        textChanged()
     }
 
     /** 英字・数字キー：そのまま入力する。 */
     override fun onText(spec: KeySpec.Text, direction: Flick) {
-        commitComposing()
+        commitPending()
         val c = spec.charFor(direction)
         val text = if (spec.letter && direction == Flick.CENTER) shift.apply(c) else c
         currentInputConnection?.commitText(text, 1)
@@ -150,25 +189,47 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
         refresh()
     }
 
-    override fun onSymbol(s: String) {
-        commitComposing()
-        currentInputConnection?.commitText(s, 1)
-        Prefs.setRecentSymbols(this, Symbols.pushRecent(Prefs.recentSymbols(this), s))
+    override fun onItem(panel: ItemPanel, item: String) {
+        commitPending()
+        currentInputConnection?.commitText(item, 1)
+        if (panel === kaomojiPanel) {
+            Engine.dictionary.used(item, DictGroup.KAOMOJI)
+            Engine.saveSoon()
+        } else {
+            Prefs.setRecentSymbols(this, Symbols.pushRecent(Prefs.recentSymbols(this), item))
+        }
     }
 
-    override fun recentSymbols(): List<String> =
-        Prefs.recentSymbols(this).ifEmpty { Symbols.defaultRecent }
+    /** 顔文字の長押し：お気に入りにする／外す。 */
+    override fun onItemLongPress(panel: ItemPanel, item: String): Boolean {
+        if (panel !== kaomojiPanel) return false
+        val e = Engine.dictionary.find(item, DictGroup.KAOMOJI) ?: return false
+        e.favorite = !e.favorite
+        Engine.saveSoon()
+        Toast.makeText(this, if (e.favorite) "お気に入りにしました" else "お気に入りから外しました", Toast.LENGTH_SHORT).show()
+        kaomojiPanel?.refresh()
+        return true
+    }
 
     override fun onAction(action: Action) {
         val ic = currentInputConnection ?: return
         when (action) {
-            Action.BACKSPACE -> if (composer.backspace()) updateComposing() else sendKey(KeyEvent.KEYCODE_DEL)
-            Action.LEFT -> if (composer.moveLeft()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
-            Action.RIGHT -> if (composer.moveRight()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+            Action.BACKSPACE -> when {
+                selected >= 0 -> unselect() // 候補を選んでいたら、まず選ぶ前に戻す
+                composer.backspace() -> textChanged()
+                else -> sendKey(KeyEvent.KEYCODE_DEL)
+            }
+            Action.LEFT -> {
+                if (selected >= 0) unselect()
+                if (composer.moveLeft()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
+            }
+            Action.RIGHT -> {
+                if (selected >= 0) unselect()
+                if (composer.moveRight()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+            }
             Action.NUM_KANA -> if (!composer.isEmpty) {
-                ic.commitText(composer.commitKatakana(), 1)
-                composingStart = -1
-                refresh()
+                val i = candidates.indexOfFirst { it.kind == Candidate.Kind.KATAKANA }
+                if (i >= 0) commitCandidate(i) else commitRaw()
             } else {
                 switchTo(Mode.NUMBER)
             }
@@ -184,17 +245,29 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
                 refresh()
             }
             Action.SPACE_CONVERT -> if (!composer.isEmpty) {
-                composer.nextCandidate()
-                updateComposing()
+                // 変換：次の候補を選ぶ
+                if (candidates.isNotEmpty()) {
+                    composer.endToggle()
+                    selected = (selected + 1) % candidates.size
+                    updateComposing()
+                }
             } else {
                 ic.commitText(" ", 1)
             }
-            Action.SPACE -> ic.commitText(" ", 1)
-            Action.ENTER -> if (!composer.isEmpty) commitComposing() else performEnter()
+            Action.SPACE -> {
+                commitPending()
+                ic.commitText(" ", 1)
+            }
+            Action.ENTER -> when {
+                selected >= 0 -> commitCandidate(selected)
+                !composer.isEmpty -> commitRaw()
+                else -> performEnter()
+            }
             Action.FACE_MOD -> if (!composer.isEmpty) {
-                if (composer.modify()) updateComposing()
+                if (selected >= 0) unselect()
+                if (composer.modify()) textChanged()
             } else {
-                notYet("顔文字はステップ③で対応します")
+                switchTo(Mode.KAOMOJI)
             }
         }
     }
@@ -202,23 +275,76 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
     override fun onLongPress(action: Action): Boolean {
         // 小゛゜の長押し：トグルを逆順に戻す（う → い → あ）
         if (action == Action.FACE_MOD && !composer.isEmpty) {
-            if (composer.reverseToggle()) updateComposing()
+            if (selected >= 0) unselect()
+            if (composer.reverseToggle()) textChanged()
             return true
         }
         return false
     }
 
     private fun switchTo(m: Mode) {
-        commitComposing()
+        commitPending()
         if (m != Mode.ALPHA) shift.reset()
         mode = m
         if (m == Mode.SYMBOL) symbolPanel?.refresh()
+        if (m == Mode.KAOMOJI) kaomojiPanel?.refresh()
         refresh()
     }
 
-    private fun onCandidate(index: Int) {
-        composer.select(index)
-        commitComposing()
+    private fun toggleExpand() {
+        expanded = !expanded
+        refresh()
+    }
+
+    // ---- 変換 ----
+
+    /** 入力中の文字が変わった：候補を作り直す。 */
+    private fun textChanged() {
+        candidates = if (composer.isEmpty) emptyList() else engine.candidates(composer.text)
+        selected = -1
+        updateComposing()
+    }
+
+    private fun clearCandidates() {
+        candidates = emptyList()
+        selected = -1
+        expanded = false
+    }
+
+    private fun unselect() {
+        selected = -1
+        updateComposing()
+    }
+
+    /** 候補を確定する。候補が読みの前の部分だけなら、残りは入力中のまま。 */
+    private fun commitCandidate(index: Int) {
+        val c = candidates.getOrNull(index) ?: return
+        val ic = currentInputConnection ?: return
+        val input = composer.text
+        ic.commitText(c.surface, 1)
+        if (!isPassword) {
+            engine.learn(input, c)
+            Engine.saveSoon()
+        }
+        composingStart = -1
+        composer.consume(c.readingLength)
+        expanded = false
+        textChanged()
+    }
+
+    /** 入力したまま（ひらがなで）確定する。 */
+    private fun commitRaw() {
+        if (composer.isEmpty) return
+        currentInputConnection?.commitText(composer.commit(), 1)
+        composingStart = -1
+        clearCandidates()
+        refresh()
+    }
+
+    /** 別のキーボードや文字に移る前に、入力中のものを確定する（候補を選んでいればその候補）。 */
+    private fun commitPending() {
+        while (selected >= 0 && !composer.isEmpty) commitCandidate(selected)
+        commitRaw()
     }
 
     // ---- 入力欄への反映 ----
@@ -234,23 +360,17 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
             ic.finishComposingText()
             composingStart = -1
         } else {
-            val text = composer.display()
+            val c = candidates.getOrNull(selected)
+            val text = if (c != null) c.surface + composer.text.substring(c.readingLength) else composer.text
             ic.beginBatchEdit()
             ic.setComposingText(text, 1)
             // カーソルが未確定文字列の途中にあるときは、その位置に動かす
-            if (composer.selected == 0 && composer.cursor < text.length && composingStart >= 0) {
+            if (c == null && composer.cursor < text.length && composingStart >= 0) {
                 val pos = composingStart + composer.cursor
                 ic.setSelection(pos, pos)
             }
             ic.endBatchEdit()
         }
-        refresh()
-    }
-
-    private fun commitComposing() {
-        if (composer.isEmpty) return
-        currentInputConnection?.commitText(composer.commit(), 1)
-        composingStart = -1
         refresh()
     }
 
@@ -284,10 +404,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
         else -> null
     }
 
-    /** キーボード・記号パネル・候補バーの表示を今の状態に合わせる。 */
+    /** キーボード・パネル・候補の表示を今の状態に合わせる。 */
     private fun refresh() {
         val kv = keyboardView ?: return
         val backLabel = if (textMode == Mode.KANA) "あいう" else "abc"
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (candidates.isEmpty()) expanded = false
         kv.kind = when (mode) {
             Mode.ALPHA -> LayoutKind.ALPHA
             Mode.NUMBER -> LayoutKind.NUMBER
@@ -298,21 +420,26 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, SymbolPanel
         kv.capsLock = shift.mode == ShiftState.Mode.LOCK
         kv.backLabel = backLabel
         kv.enterLabel = enterLabel(currentInputEditorInfo)
-        kv.visibility = if (mode == Mode.SYMBOL) View.GONE else View.VISIBLE
+        val panelMode = mode == Mode.SYMBOL || mode == Mode.KAOMOJI
+        kv.visibility = if (panelMode || expanded) View.GONE else View.VISIBLE
         symbolPanel?.let {
-            it.visibility = if (mode == Mode.SYMBOL) View.VISIBLE else View.GONE
+            it.visibility = if (mode == Mode.SYMBOL && !expanded) View.VISIBLE else View.GONE
             it.panelHeight = kv.keyboardHeight()
-            it.columns = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 12 else 8
+            it.columns = if (landscape) 12 else 8
+            it.backLabel = backLabel
+        }
+        kaomojiPanel?.let {
+            it.visibility = if (mode == Mode.KAOMOJI && !expanded) View.VISIBLE else View.GONE
+            it.panelHeight = kv.keyboardHeight()
+            it.columns = if (landscape) 5 else 3
             it.backLabel = backLabel
         }
         candidateBar?.let {
-            it.barHeight = (kv.rowHeight() * CANDIDATE_BAR_RATIO).toInt()
-            it.set(composer.candidates(), composer.selected)
+            val barH = (kv.rowHeight() * CANDIDATE_BAR_RATIO).toInt()
+            it.barHeight = barH
+            it.expandedHeight = barH + kv.keyboardHeight()
+            it.set(candidates.map { c -> c.surface }, selected, expanded)
         }
-    }
-
-    private fun notYet(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     companion object {

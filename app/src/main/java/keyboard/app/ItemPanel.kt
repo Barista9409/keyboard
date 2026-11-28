@@ -3,6 +3,7 @@ package keyboard.app
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -12,33 +13,37 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import keyboard.core.SymbolCategory
-import keyboard.core.Symbols
 
 /**
- * 記号パネル。上にカテゴリのタブ、中央に記号の一覧、下に「戻る・空白・⌫・⏎」。
+ * 記号パネル・顔文字パネル。上にカテゴリのタブ、中央に一覧、下に「戻る・空白・⌫・⏎」。
  * 高さはキーボードと同じにする。
+ *
+ * @param itemTextSp 一覧の文字の大きさ
  */
 @SuppressLint("ViewConstructor")
-class SymbolPanel(context: Context, private val listener: Listener) : LinearLayout(context) {
+class ItemPanel(
+    context: Context,
+    private val listener: Listener,
+    private val itemTextSp: Float,
+) : LinearLayout(context) {
 
     interface Listener {
-        fun onSymbol(s: String)
-        fun onAction(action: Action)
+        fun onItem(panel: ItemPanel, item: String)
 
-        /** 「最近」タブに出す記号。 */
-        fun recentSymbols(): List<String>
+        /** 長押し。処理したら true。 */
+        fun onItemLongPress(panel: ItemPanel, item: String): Boolean = false
+        fun onAction(action: Action)
     }
+
+    /** カテゴリ名と中身。開くたびに読み直す。 */
+    var categoriesProvider: () -> List<Pair<String, List<String>>> = { emptyList() }
 
     private val dp = resources.displayMetrics.density
     private val tabs = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val grid = GridLayout(context)
     private val gridScroll = ScrollView(context)
     private val backButton: TextView
-
-    private val categories: List<SymbolCategory>
-        get() = listOf(SymbolCategory("最近", listener.recentSymbols())) + Symbols.categories
-
+    private var categories: List<Pair<String, List<String>>> = emptyList()
     private var selected = 0
 
     /** 「戻る」ボタンの文字（あいう／abc）。 */
@@ -62,7 +67,7 @@ class SymbolPanel(context: Context, private val listener: Listener) : LinearLayo
         set(value) {
             if (field != value) {
                 field = value
-                showCategory(selected)
+                showCategory()
             }
         }
 
@@ -91,17 +96,19 @@ class SymbolPanel(context: Context, private val listener: Listener) : LinearLayo
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(panelHeight, MeasureSpec.EXACTLY))
     }
 
-    /** 開くたびに呼ぶ（「最近」を新しくする）。 */
+    /** 開くたびに呼ぶ（「最近」「よく使う」を新しくする）。 */
     fun refresh() {
+        categories = categoriesProvider()
+        if (selected !in categories.indices) selected = 0
         buildTabs()
-        showCategory(selected)
+        showCategory()
     }
 
     private fun buildTabs() {
         tabs.removeAllViews()
-        categories.forEachIndexed { i, c ->
+        categories.forEachIndexed { i, (name, _) ->
             tabs.addView(TextView(context).apply {
-                text = c.name
+                text = name
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTextColor(Theme.text)
@@ -117,21 +124,28 @@ class SymbolPanel(context: Context, private val listener: Listener) : LinearLayo
         }
     }
 
-    private fun showCategory(index: Int) {
+    private fun showCategory() {
         grid.removeAllViews()
         grid.columnCount = columns
-        val items = categories.getOrNull(index)?.items.orEmpty()
+        val items = categories.getOrNull(selected)?.second.orEmpty()
         val cellH = (44 * dp).toInt()
         for (s in items) {
             grid.addView(TextView(context).apply {
                 text = s
                 gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, itemTextSp)
                 setTextColor(Theme.text)
                 background = keyBackground(Theme.charKey)
                 setOnClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    listener.onSymbol(s)
+                    listener.onItem(this@ItemPanel, s)
+                }
+                setOnLongClickListener {
+                    val done = listener.onItemLongPress(this@ItemPanel, s)
+                    if (done) it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    done
                 }
             }, GridLayout.LayoutParams(
                 GridLayout.spec(GridLayout.UNDEFINED),

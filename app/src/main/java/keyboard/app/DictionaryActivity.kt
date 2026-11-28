@@ -1,0 +1,312 @@
+package keyboard.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import keyboard.core.DictEntry
+import keyboard.core.DictGroup
+
+/**
+ * 辞書の一覧（設定画面から開く）。「通常」と「顔文字」のグループに分けて表示する。
+ * 検索・カテゴリで絞り込み・並び替え・追加・編集・非表示・削除・一括取り込み・書き出しができる。
+ */
+class DictionaryActivity : Activity() {
+
+    private val dp get() = resources.displayMetrics.density
+    private val dict get() = Engine.dictionary
+
+    private var group = DictGroup.NORMAL
+    private var query = ""
+    private var category: String? = null
+    private var sort = Sort.USAGE
+    private var showHidden = false
+    private var rows: List<DictEntry> = emptyList()
+
+    private enum class Sort(val label: String) { USAGE("よく使う順"), READING("読み順"), ADDED("登録順") }
+
+    private lateinit var normalTab: Button
+    private lateinit var kaomojiTab: Button
+    private lateinit var categorySpinner: Spinner
+    private lateinit var countText: TextView
+    private val adapter = RowAdapter()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title = "辞書"
+        Engine.init(this)
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            val p = (8 * dp).toInt()
+            setPadding(p, p, p, 0)
+        }
+
+        // グループのタブ
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        normalTab = Button(this).apply { setOnClickListener { selectGroup(DictGroup.NORMAL) } }
+        kaomojiTab = Button(this).apply { setOnClickListener { selectGroup(DictGroup.KAOMOJI) } }
+        tabs.addView(normalTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        tabs.addView(kaomojiTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        col.addView(tabs)
+
+        col.addView(EditText(this).apply {
+            hint = "🔍 読み・単語で検索"
+            setSingleLine()
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    query = s?.toString()?.trim().orEmpty()
+                    reload()
+                }
+            })
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        categorySpinner = Spinner(this)
+        filters.addView(categorySpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        filters.addView(Spinner(this).apply {
+            adapter = ArrayAdapter(this@DictionaryActivity, android.R.layout.simple_spinner_dropdown_item, Sort.entries.map { it.label })
+            onItemSelectedListener = selected { sort = Sort.entries[it]; reload() }
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        col.addView(filters)
+
+        val options = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        options.addView(CheckBox(this).apply {
+            text = "非表示も表示"
+            setOnCheckedChangeListener { _, on -> showHidden = on; reload() }
+        })
+        countText = TextView(this).apply { gravity = Gravity.END }
+        options.addView(countText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        col.addView(options)
+
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        buttons.addView(Button(this).apply { text = "＋ 追加"; setOnClickListener { editDialog(null) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "一括取り込み"; setOnClickListener { importDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "書き出し"; setOnClickListener { export() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        col.addView(buttons)
+
+        col.addView(ListView(this).apply {
+            adapter = this@DictionaryActivity.adapter
+            setOnItemClickListener { _, _, pos, _ -> editDialog(rows[pos]) }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        setContentView(col)
+        selectGroup(DictGroup.NORMAL)
+    }
+
+    private fun selected(f: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = f(position)
+        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+    }
+
+    private fun selectGroup(g: DictGroup) {
+        group = g
+        category = null
+        normalTab.text = (if (g == DictGroup.NORMAL) "● " else "") + DictGroup.NORMAL.label
+        kaomojiTab.text = (if (g == DictGroup.KAOMOJI) "● " else "") + DictGroup.KAOMOJI.label
+        val cats = listOf("すべてのカテゴリ") + if (g == DictGroup.KAOMOJI) dict.kaomojiCategories else emptyList()
+        categorySpinner.visibility = if (g == DictGroup.KAOMOJI) View.VISIBLE else View.INVISIBLE
+        categorySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, cats)
+        categorySpinner.onItemSelectedListener = selected { category = if (it == 0) null else cats[it]; reload() }
+        reload()
+    }
+
+    private fun reload() {
+        var list = dict.entries(group).asSequence()
+        if (!showHidden) list = list.filter { !it.hidden }
+        category?.let { c -> list = list.filter { it.category == c } }
+        if (query.isNotEmpty()) list = list.filter { e -> e.word.contains(query) || e.readings.any { it.contains(query) } }
+        rows = when (sort) {
+            Sort.USAGE -> list.sortedWith(compareByDescending<DictEntry> { it.favorite }.thenByDescending { it.count }.thenBy { it.order })
+            Sort.READING -> list.sortedBy { it.readings.firstOrNull() ?: "￿" }
+            Sort.ADDED -> list.sortedBy { it.order }
+        }.toList()
+        countText.text = "${rows.size} 件"
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun changed() {
+        Engine.dictionaryChanged()
+        reload()
+    }
+
+    // ---- 追加・編集 ----
+
+    private fun editDialog(e: DictEntry?) {
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (20 * dp).toInt()
+            setPadding(p, (8 * dp).toInt(), p, 0)
+        }
+        val word = EditText(this).apply {
+            hint = if (group == DictGroup.KAOMOJI) "顔文字" else "単語"
+            setText(e?.word.orEmpty())
+            isEnabled = e == null // 表記は登録するときだけ
+        }
+        val readings = EditText(this).apply {
+            hint = "読み（ひらがな。複数はスペース区切り）"
+            setText(e?.readings?.joinToString(" ").orEmpty())
+        }
+        val cat = EditText(this).apply {
+            hint = "カテゴリ（例：笑顔）"
+            setText(e?.category.orEmpty())
+            visibility = if (group == DictGroup.KAOMOJI) View.VISIBLE else View.GONE
+            isEnabled = e == null || !e.builtin
+        }
+        val fav = CheckBox(this).apply {
+            text = "お気に入り（よく使うの先頭に出す）"
+            isChecked = e?.favorite ?: false
+            visibility = if (group == DictGroup.KAOMOJI) View.VISIBLE else View.GONE
+        }
+        form.addView(word)
+        form.addView(readings)
+        form.addView(cat)
+        form.addView(fav)
+        if (e != null) {
+            form.addView(TextView(this).apply {
+                text = (if (e.builtin) "最初から入っている項目" else "自分で登録した項目") + "・使った回数 ${e.count}"
+                setTextColor(Color.GRAY)
+            })
+        }
+
+        val b = AlertDialog.Builder(this)
+            .setTitle(if (e == null) "追加（${group.label}）" else "編集")
+            .setView(form)
+            .setNegativeButton("キャンセル", null)
+            .setPositiveButton("保存") { _, _ ->
+                val rs = readings.text.toString().split(' ', '　').map { it.trim() }.filter { it.isNotEmpty() }
+                if (e == null) {
+                    val w = word.text.toString().trim()
+                    if (w.isEmpty()) {
+                        toast("単語を入れてください")
+                        return@setPositiveButton
+                    }
+                    if (group == DictGroup.NORMAL && rs.isEmpty()) {
+                        toast("読みを入れてください")
+                        return@setPositiveButton
+                    }
+                    dict.add(w, rs, group, cat.text.toString().trim()).favorite = fav.isChecked
+                } else {
+                    // 最初から入っている項目は、元の読みは消さずに足すだけ
+                    e.readings = if (e.builtin) (e.builtinReadings + rs).distinct() else rs
+                    if (!e.builtin) e.category = cat.text.toString().trim().ifEmpty { e.category }
+                    e.favorite = fav.isChecked
+                }
+                changed()
+            }
+        if (e != null) {
+            b.setNeutralButton(if (e.hidden) "表示する" else "非表示") { _, _ ->
+                e.hidden = !e.hidden
+                changed()
+            }
+        }
+        val dialog = b.show()
+        if (e != null && !e.builtin) {
+            // 自分で登録した項目は削除もできる（ボタンを1つ足す）
+            form.addView(Button(this).apply {
+                text = "削除"
+                setOnClickListener {
+                    AlertDialog.Builder(this@DictionaryActivity)
+                        .setMessage("「${e.word}」を削除しますか？")
+                        .setNegativeButton("やめる", null)
+                        .setPositiveButton("削除") { _, _ ->
+                            dict.remove(e)
+                            changed()
+                            dialog.dismiss()
+                        }
+                        .show()
+                }
+            })
+        }
+    }
+
+    private fun importDialog() {
+        val input = EditText(this).apply {
+            hint = if (group == DictGroup.KAOMOJI) "(^^)\tにこ にこにこ\n(T_T)\tえーん" else "山田\tやまだ"
+            minLines = 6
+            gravity = Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (20 * dp).toInt()
+            setPadding(p, (8 * dp).toInt(), p, 0)
+            addView(TextView(this@DictionaryActivity).apply {
+                text = "1行に1件。「表記<タブ>読み（スペース区切り）」か「表記」だけ（読みがなければパネル専用）。すでにある項目には読みを足します。"
+            })
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("一括取り込み（${group.label}）")
+            .setView(form)
+            .setNegativeButton("キャンセル", null)
+            .setPositiveButton("取り込む") { _, _ ->
+                val n = dict.import(input.text.toString(), group, if (group == DictGroup.KAOMOJI) category ?: "" else "")
+                changed()
+                toast("$n 件取り込みました")
+            }
+            .show()
+    }
+
+    private fun export() {
+        val text = dict.export(group)
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }, "${group.label}の書き出し"))
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    override fun onPause() {
+        Engine.saveNow()
+        super.onPause()
+    }
+
+    // ---- 一覧の行 ----
+
+    private inner class RowAdapter : BaseAdapter() {
+        override fun getCount() = rows.size
+        override fun getItem(position: Int) = rows[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val v = (convertView as? TextView) ?: TextView(this@DictionaryActivity).apply {
+                val p = (12 * dp).toInt()
+                setPadding(p, p, p, p)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            }
+            val e = rows[position]
+            val star = if (e.favorite) "★ " else ""
+            val count = if (e.count > 0) "　使用 ${e.count}" else ""
+            val cat = if (e.group == DictGroup.KAOMOJI) "　[${e.category}]" else ""
+            v.text = "$star${e.word}\n${e.readings.joinToString(" ").ifEmpty { "（読みなし）" }}$cat$count${if (e.hidden) "　非表示" else ""}"
+            v.setTextColor(if (e.hidden) Color.GRAY else Theme.text)
+            return v
+        }
+    }
+}

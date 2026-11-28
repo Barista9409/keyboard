@@ -1,0 +1,182 @@
+package keyboard.core
+
+/** 辞書のグループ。 */
+enum class DictGroup(val label: String) { NORMAL("通常"), KAOMOJI("顔文字") }
+
+/**
+ * 辞書の1項目。
+ * @param builtin 最初から入っている項目（削除はできず、非表示にできる）
+ * @param readings 読み（複数可）
+ */
+class DictEntry(
+    val word: String,
+    var readings: List<String>,
+    val group: DictGroup,
+    var category: String,
+    val builtin: Boolean,
+    var hidden: Boolean = false,
+    var count: Int = 0,
+    var favorite: Boolean = false,
+    val order: Long = 0,
+) {
+    /** 最初から入っていた読み（追加した読みと区別するため）。 */
+    var builtinReadings: List<String> = if (builtin) readings else emptyList()
+        internal set
+}
+
+/**
+ * ユーザー辞書。顔文字も「顔文字」グループの単語として扱う。
+ * - 最初から入っている顔文字は data/dictionary/kaomoji.tsv から読む
+ * - 自分で登録した単語・顔文字、非表示・使った回数・お気に入り・追加した読みは別のファイルに保存する
+ */
+class UserDictionary {
+    private val entries = ArrayList<DictEntry>()
+    private var orderSeq = 0L
+
+    val all: List<DictEntry> get() = entries
+
+    fun entries(group: DictGroup): List<DictEntry> = entries.filter { it.group == group }
+
+    /** 顔文字のカテゴリ（パネルのタブの順）。 */
+    val kaomojiCategories: List<String>
+        get() = entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct().toList()
+
+    /** 最初から入っている顔文字（kaomoji.tsv：顔文字・読み・カテゴリ・出典）を読む。 */
+    fun loadBuiltinKaomoji(tsv: String) {
+        entries.removeAll { it.builtin }
+        for (line in tsv.lineSequence()) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val c = line.split('\t')
+            if (c.size < 3) continue
+            entries += DictEntry(c[0], c[1].split(' ').filter { it.isNotEmpty() }, DictGroup.KAOMOJI, c[2], builtin = true, order = orderSeq++)
+        }
+    }
+
+    /** 自分で変えた内容（serialize() の文字列）を読む。最初から入っている顔文字を読んだ後に呼ぶ。 */
+    fun loadUserData(text: String) {
+        entries.removeAll { !it.builtin }
+        val builtin = entries.filter { it.builtin }.associateBy { it.word }
+        for (line in text.lineSequence()) {
+            val c = line.split('\t').map { Tsv.unescape(it) }
+            when (c.firstOrNull()) {
+                // 自分で登録した項目
+                "W" -> if (c.size >= 9) {
+                    entries += DictEntry(
+                        word = c[1], readings = c[2].split(' ').filter { it.isNotEmpty() },
+                        group = runCatching { DictGroup.valueOf(c[3]) }.getOrDefault(DictGroup.NORMAL),
+                        category = c[4], builtin = false, hidden = c[5] == "1",
+                        count = c[6].toIntOrNull() ?: 0, favorite = c[7] == "1",
+                        order = c[8].toLongOrNull() ?: orderSeq++,
+                    )
+                }
+                // 最初から入っている項目への変更
+                "B" -> if (c.size >= 6) builtin[c[1]]?.let { e ->
+                    val extra = c[2].split(' ').filter { it.isNotEmpty() }
+                    e.readings = (e.builtinReadings + extra).distinct()
+                    e.hidden = c[3] == "1"
+                    e.count = c[4].toIntOrNull() ?: 0
+                    e.favorite = c[5] == "1"
+                }
+            }
+        }
+        orderSeq = maxOf(orderSeq, (entries.maxOfOrNull { it.order } ?: 0) + 1)
+    }
+
+    fun serialize(): String = buildString {
+        for (e in entries) {
+            val cols = if (e.builtin) {
+                val extra = e.readings.filter { it !in e.builtinReadings }
+                if (!e.hidden && e.count == 0 && !e.favorite && extra.isEmpty()) continue
+                listOf("B", e.word, extra.joinToString(" "), flag(e.hidden), e.count.toString(), flag(e.favorite))
+            } else {
+                listOf("W", e.word, e.readings.joinToString(" "), e.group.name, e.category, flag(e.hidden), e.count.toString(), flag(e.favorite), e.order.toString())
+            }
+            append(cols.joinToString("\t") { Tsv.escape(it) })
+            append('\n')
+        }
+    }
+
+    private fun flag(b: Boolean) = if (b) "1" else "0"
+
+    fun add(word: String, readings: List<String>, group: DictGroup, category: String = ""): DictEntry {
+        val e = DictEntry(word, readings.filter { it.isNotBlank() }, group, category.ifBlank { if (group == DictGroup.KAOMOJI) "その他" else "" }, builtin = false, order = orderSeq++)
+        entries += e
+        return e
+    }
+
+    /** 自分で登録した項目を消す。最初から入っている項目は消せない（false）。 */
+    fun remove(e: DictEntry): Boolean {
+        if (e.builtin) return false
+        return entries.remove(e)
+    }
+
+    fun find(word: String, group: DictGroup): DictEntry? = entries.firstOrNull { it.word == word && it.group == group }
+
+    /**
+     * 一括取り込み。1行1件で「表記<TAB>読み（スペース区切り）」か「表記」だけ。
+     * 既にある項目は読みを足すだけ。取り込んだ件数を返す。
+     */
+    fun import(text: String, group: DictGroup, category: String = ""): Int {
+        var n = 0
+        for (line in text.lineSequence()) {
+            if (line.isBlank()) continue
+            val parts = line.split('\t')
+            val word = parts[0].trim()
+            if (word.isEmpty()) continue
+            val readings = parts.getOrNull(1)?.split(' ', '　')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+            val existing = find(word, group)
+            if (existing != null) {
+                existing.readings = (existing.readings + readings).distinct()
+            } else {
+                add(word, readings, group, category)
+            }
+            n++
+        }
+        return n
+    }
+
+    /** 書き出し（import と同じ形式）。 */
+    fun export(group: DictGroup): String =
+        entries(group).filter { !it.hidden }.joinToString("\n") { "${it.word}\t${it.readings.joinToString(" ")}" }
+
+    fun used(word: String, group: DictGroup) {
+        find(word, group)?.let { it.count++ }
+    }
+
+    // ---- 変換・パネル用 ----
+
+    /** 変換に使う「通常」グループの語（名詞として扱う）。 */
+    fun normalLexicon(): Lexicon = MapLexicon(
+        entries.asSequence().filter { it.group == DictGroup.NORMAL && !it.hidden }
+            .flatMap { e -> e.readings.asSequence().map { r -> Word(r, e.word, Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, USER_WORD_COST) } }
+            .toList(),
+    )
+
+    /** 読みがちょうど reading の顔文字（お気に入り → よく使う順）。 */
+    fun kaomojiFor(reading: String, limit: Int = 200): List<String> =
+        entries.asSequence()
+            .filter { it.group == DictGroup.KAOMOJI && !it.hidden && reading in it.readings }
+            .sortedWith(usageOrder)
+            .take(limit)
+            .map { it.word }
+            .toList()
+
+    /** 顔文字パネルの「よく使う」：お気に入りと使ったことのある顔文字。まだなければ笑顔の先頭から。 */
+    fun frequentKaomoji(limit: Int = 60): List<String> {
+        val used = entries.asSequence()
+            .filter { it.group == DictGroup.KAOMOJI && !it.hidden && (it.favorite || it.count > 0) }
+            .sortedWith(usageOrder)
+            .take(limit)
+            .map { it.word }
+            .toList()
+        return used.ifEmpty { kaomojiIn(kaomojiCategories.firstOrNull() ?: "").take(30) }
+    }
+
+    fun kaomojiIn(category: String): List<String> =
+        entries.filter { it.group == DictGroup.KAOMOJI && !it.hidden && it.category == category }.map { it.word }
+
+    companion object {
+        private const val USER_WORD_COST = 2000
+        private val usageOrder = compareByDescending<DictEntry> { it.favorite }.thenByDescending { it.count }.thenBy { it.order }
+    }
+}

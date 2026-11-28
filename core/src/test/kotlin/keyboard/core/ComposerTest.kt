@@ -110,13 +110,14 @@ class ComposerTest {
     }
 
     @Test
-    fun candidatesAndCommit() {
+    fun commitAndConsume() {
         c.flick(KanaTable.KA, Flick.CENTER, InputMode.FLICK)
         c.flick(KanaTable.NA, Flick.CENTER, InputMode.FLICK)
-        assertEquals(listOf("かな", "カナ"), c.candidates())
-        c.nextCandidate()
-        assertEquals("カナ", c.display())
-        assertEquals("カナ", c.commit())
+        c.flick(KanaTable.A, Flick.CENTER, InputMode.FLICK)
+        c.consume(2)
+        assertEquals("あ", c.text)
+        assertEquals(1, c.cursor)
+        assertEquals("あ", c.commit())
         assertTrue(c.isEmpty)
     }
 

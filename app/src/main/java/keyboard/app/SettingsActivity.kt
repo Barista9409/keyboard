@@ -38,6 +38,7 @@ class SettingsActivity : Activity() {
         title = "キーボードの設定"
         updater = Updater.get(this)
         Updater.schedule(this)
+        Engine.init(this)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -77,7 +78,21 @@ class SettingsActivity : Activity() {
         col.addView(heading("試し打ち"))
         col.addView(EditText(this).apply { hint = "ここをタップして入力" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
+        col.addView(heading("辞書と学習"))
+        col.addView(body("単語と顔文字の一覧（通常／顔文字のグループ）。追加・編集・非表示・一括取り込みができます。"))
+        col.addView(button("辞書を開く") { startActivity(Intent(this, DictionaryActivity::class.java)) })
+        col.addView(button("学習データをリセット") {
+            AlertDialog.Builder(this)
+                .setMessage("変換で覚えた内容（${Engine.history.size} 件）を消しますか？ 辞書に登録した単語は消えません。")
+                .setNegativeButton("やめる", null)
+                .setPositiveButton("消す") { _, _ -> Engine.resetHistory() }
+                .show()
+        })
+
         addUpdateSection(col)
+
+        col.addView(heading("ライセンス"))
+        col.addView(button("使っているデータのライセンス") { showLicenses() })
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
@@ -170,6 +185,26 @@ class SettingsActivity : Activity() {
                 .setPositiveButton("閉じる", null)
                 .show()
         }
+    }
+
+    private fun showLicenses() {
+        val text = try {
+            assets.open("licenses.txt").use { it.readBytes().toString(Charsets.UTF_8) }
+        } catch (_: Exception) {
+            "（ライセンス文を読めません）"
+        }
+        val tv = TextView(this).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            val p = (16 * dp).toInt()
+            setPadding(p, p, p, p)
+            setTextIsSelectable(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ライセンス")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("閉じる", null)
+            .show()
     }
 
     /** 更新した後、最初に開いたときだけ この版の変更点を見せる。 */

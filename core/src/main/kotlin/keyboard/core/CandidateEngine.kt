@@ -1,0 +1,120 @@
+package keyboard.core
+
+/**
+ * 変換候補。
+ * @param readingLength この候補が使う読みの長さ。入力より短いときは、確定した後に残りの読みが入力中のまま残る
+ * @param words 学習に使う語の並び
+ */
+data class Candidate(
+    val surface: String,
+    val readingLength: Int,
+    val kind: Kind,
+    val words: List<Word> = emptyList(),
+) {
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SEGMENT, HIRAGANA, KATAKANA }
+}
+
+/**
+ * 入力中の読みから候補を並べる。
+ * 並び順：覚えた表記 → 文全体の変換 → 読みが同じ語 → 予測 → ユーザー辞書 → 顔文字 → 前の部分だけの変換 → ひらがな・カタカナ
+ */
+class CandidateEngine(
+    /** システム辞書（Mozc）。まだ読み込めていなければ null。 */
+    var system: BinaryDictionary? = null,
+    val history: UserHistory = UserHistory(),
+    var userDictionary: UserDictionary = UserDictionary(),
+) {
+    private var userLexicon: Lexicon = userDictionary.normalLexicon()
+
+    /** ユーザー辞書を変えたら呼ぶ。 */
+    fun userDictionaryChanged() {
+        userLexicon = userDictionary.normalLexicon()
+    }
+
+    private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history)
+
+    private val converter: Converter?
+        get() = system?.let { sys -> Converter({ lexicons() }, sys) }
+
+    fun candidates(input: String): List<Candidate> {
+        if (input.isEmpty()) return emptyList()
+        val n = input.length
+        val out = LinkedHashMap<Pair<String, Int>, Candidate>()
+        fun add(c: Candidate) {
+            if (c.surface.isNotEmpty()) out.putIfAbsent(c.surface to c.readingLength, c)
+        }
+        val lex = lexicons()
+        val wordFor = { surface: String -> lex.firstNotNullOfOrNull { l -> l.lookup(input).firstOrNull { it.surface == surface } } }
+
+        // 1. 覚えた表記
+        for (s in history.recent(input)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(wordFor(s))))
+
+        // 2. 文全体の変換
+        val conv = converter
+        val best = conv?.bestPath(input).orEmpty()
+        if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
+
+        // 3. 読みが同じ語（上位）
+        val exact = lex.flatMap { it.lookup(input) }.sortedBy { it.cost }.distinctBy { it.surface }
+        exact.take(3).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
+
+        // 4. 予測（覚えた語を先に）
+        for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
+        val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
+        predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
+
+        // 5. ユーザー辞書（通常）
+        userLexicon.lookup(input).forEach { add(Candidate(it.surface, n, Candidate.Kind.USER, listOf(it))) }
+
+        // 6. 顔文字
+        userDictionary.kaomojiFor(input).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
+
+        // 読みが同じ語の残り
+        exact.drop(3).take(30).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
+
+        // 7. 前の部分だけの変換（文全体の変換の最初の語の長さから順に）
+        if (conv != null && n > 1) {
+            val firstLen = best.firstOrNull()?.reading?.length ?: n
+            val lengths = (listOf(firstLen) + (minOf(n - 1, Converter.MAX_WORD_LENGTH) downTo 1)).distinct().filter { it in 1 until n }
+            var count = 0
+            for (len in lengths) {
+                val r = input.substring(0, len)
+                for (w in lex.flatMap { it.lookup(r) }.sortedBy { it.cost }.distinctBy { it.surface }.take(SEGMENT_PER_LENGTH)) {
+                    add(Candidate(w.surface, len, Candidate.Kind.SEGMENT, listOf(w)))
+                    if (++count >= SEGMENT_LIMIT) break
+                }
+                if (count >= SEGMENT_LIMIT) break
+            }
+        }
+
+        // 8. ひらがな・カタカナ
+        add(Candidate(input, n, Candidate.Kind.HIRAGANA))
+        add(Candidate(KanaConvert.toKatakana(input), n, Candidate.Kind.KATAKANA))
+        return out.values.toList()
+    }
+
+    /** 候補を確定したときに呼ぶ（学習する）。 */
+    fun learn(input: String, c: Candidate) {
+        when (c.kind) {
+            Candidate.Kind.KAOMOJI -> userDictionary.used(c.surface, DictGroup.KAOMOJI)
+            Candidate.Kind.HIRAGANA, Candidate.Kind.KATAKANA ->
+                history.record(Word(input.substring(0, c.readingLength), c.surface, Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 5000))
+            else -> {
+                if (c.kind == Candidate.Kind.USER) userDictionary.used(c.surface, DictGroup.NORMAL)
+                // 文全体なら、文全体の表記と、語ごとの表記の両方を覚える
+                val reading = input.substring(0, c.readingLength)
+                val first = c.words.firstOrNull()
+                if (c.words.size > 1 || first == null || first.reading != reading) {
+                    history.record(Word(reading, c.surface, first?.lid ?: Converter.UNKNOWN_ID, c.words.lastOrNull()?.rid ?: Converter.UNKNOWN_ID, c.words.sumOf { it.cost }.coerceAtMost(30000)))
+                }
+                c.words.forEach { history.record(it) }
+            }
+        }
+    }
+
+    companion object {
+        private const val PREDICT_LIMIT = 10
+        private const val SEGMENT_PER_LENGTH = 6
+        private const val SEGMENT_LIMIT = 40
+    }
+}

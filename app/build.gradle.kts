@@ -53,6 +53,13 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        getByName("main") {
+            // kaomoji.tsv（顔文字辞書）と、CI で作る mozc.dict（漢字変換の辞書。tools/build_mozc_dict.py）
+            assets.srcDirs("src/main/assets", "../data/dictionary", "build/generated/dictAssets")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

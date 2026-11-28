@@ -30,21 +30,8 @@ class Composer {
     private var toggleKey: KanaKey? = null
     private var toggleIndex: Int = 0
 
-    /** 選ばれている候補の番号（0 = 入力したまま）。 */
-    var selected: Int = 0
-        private set
-
     val text: String get() = buf.toString()
     val isEmpty: Boolean get() = buf.isEmpty()
-
-    /** 変換候補（ステップ①では ひらがな／カタカナ のみ）。 */
-    fun candidates(): List<String> {
-        if (isEmpty) return emptyList()
-        return listOf(text, KanaConvert.toKatakana(text)).distinct()
-    }
-
-    /** 画面に表示する未確定文字列（候補を選んでいればその候補）。 */
-    fun display(): String = candidates().getOrElse(selected) { text }
 
     /** かなキーのタップ。 */
     fun tap(key: KanaKey, mode: InputMode) {
@@ -58,7 +45,6 @@ class Composer {
                 toggleIndex = 0
             }
         }
-        selected = 0
     }
 
     /** かなキーのフリック。 */
@@ -70,7 +56,6 @@ class Composer {
         val c = key.charFor(direction) ?: return
         insert(c)
         endToggle()
-        selected = 0
     }
 
     /** トグルを逆順に戻す（う → い → あ）。 */
@@ -79,7 +64,6 @@ class Composer {
         if (cursor == 0) return false
         toggleIndex = (toggleIndex - 1 + key.toggle.size) % key.toggle.size
         replaceBeforeCursor(key.toggle[toggleIndex])
-        selected = 0
         return true
     }
 
@@ -89,7 +73,6 @@ class Composer {
         val next = KanaTable.modify(buf[cursor - 1]) ?: return false
         buf.setCharAt(cursor - 1, next)
         endToggle()
-        selected = 0
         return true
     }
 
@@ -101,7 +84,6 @@ class Composer {
             cursor--
         }
         endToggle()
-        selected = 0
         return true
     }
 
@@ -124,23 +106,20 @@ class Composer {
         return true
     }
 
-    /** 変換キー：次の候補を選ぶ。 */
-    fun nextCandidate() {
-        val n = candidates().size
-        if (n == 0) return
-        endToggle()
-        selected = (selected + 1) % n
-    }
-
-    fun select(index: Int) {
-        if (index in candidates().indices) selected = index
-    }
-
-    /** 確定して文字列を返し、空にする。 */
+    /** 入力したまま確定して文字列を返し、空にする。 */
     fun commit(): String {
-        val s = display()
+        val s = text
         clear()
         return s
+    }
+
+    /** 先頭の length 文字を取り除く（前の部分だけ変換して確定したとき。残りは入力中のまま）。 */
+    fun consume(length: Int) {
+        val n = length.coerceIn(0, buf.length)
+        buf.delete(0, n)
+        cursor = (cursor - n).coerceAtLeast(0)
+        if (buf.isEmpty()) cursor = 0
+        endToggle()
     }
 
     /** カタカナで確定する。 */
@@ -153,7 +132,6 @@ class Composer {
     fun clear() {
         buf.setLength(0)
         cursor = 0
-        selected = 0
         endToggle()
     }
 

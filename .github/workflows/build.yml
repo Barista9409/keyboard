@@ -17,8 +17,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Mozc の辞書データを取ってくる（キャッシュ）
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mozc-add20269d1d3ad433139364dd6f5444c0f3a6c92
+          key: mozc-add20269d1d3ad433139364dd6f5444c0f3a6c92
+
+      - name: 漢字変換の辞書を作る
+        run: python3 tools/build_mozc_dict.py --fetch --out app/build/generated/dictAssets/mozc.dict
+
       - name: 入力ロジックのテスト
-        run: ./gradlew --no-daemon -p core test
+        run: KEYBOARD_DICT=$PWD/app/build/generated/dictAssets/mozc.dict ./gradlew --no-daemon -p core test
 
       - name: APK をビルド
         run: ./gradlew --no-daemon :app:assembleDebug

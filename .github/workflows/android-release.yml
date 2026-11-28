@@ -55,6 +55,17 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Mozc の辞書データを取ってくる（キャッシュ）
+        if: steps.ver.outputs.skip == 'false'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mozc-add20269d1d3ad433139364dd6f5444c0f3a6c92
+          key: mozc-add20269d1d3ad433139364dd6f5444c0f3a6c92
+
+      - name: 漢字変換の辞書を作る
+        if: steps.ver.outputs.skip == 'false'
+        run: python3 tools/build_mozc_dict.py --fetch --out app/build/generated/dictAssets/mozc.dict
+
       - name: リリース用の鍵を戻す
         if: steps.ver.outputs.skip == 'false'
         env:
