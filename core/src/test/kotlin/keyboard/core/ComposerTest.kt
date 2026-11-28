@@ -42,6 +42,15 @@ class ComposerTest {
     }
 
     @Test
+    fun toggleTimeoutStartsNewChar() {
+        c.toggleTimeoutMs = 480
+        c.tap(KanaTable.A, InputMode.TOGGLE, now = 1000)
+        c.tap(KanaTable.A, InputMode.TOGGLE, now = 1200) // 間隔が短い → い
+        c.tap(KanaTable.A, InputMode.TOGGLE, now = 2000) // 間隔があいた → 次の文字の あ
+        assertEquals("いあ", c.text)
+    }
+
+    @Test
     fun differentKeyEndsToggle() {
         c.tap(KanaTable.KA, InputMode.TOGGLE)
         c.tap(KanaTable.A, InputMode.TOGGLE)

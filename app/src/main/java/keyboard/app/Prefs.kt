@@ -42,6 +42,40 @@ object Prefs {
 
     private const val SEP = "\u0001"
 
+    // ---- フリックの詳細設定（たて・よこ共通） ----
+
+    /** ポップアップ（押した文字を大きく表示）。 */
+    fun showPopup(context: Context) = sp(context).getBoolean("show_popup", true)
+    fun setShowPopup(context: Context, on: Boolean) = sp(context).edit().putBoolean("show_popup", on).apply()
+
+    /** 長押ししたときだけポップアップを出す。 */
+    fun longPressPopup(context: Context) = sp(context).getBoolean("long_press_popup", false)
+    fun setLongPressPopup(context: Context, on: Boolean) = sp(context).edit().putBoolean("long_press_popup", on).apply()
+
+    /** フリック中に上下左右の文字を十字に表示する。 */
+    fun showFlick(context: Context) = sp(context).getBoolean("show_flick", true)
+    fun setShowFlick(context: Context, on: Boolean) = sp(context).edit().putBoolean("show_flick", on).apply()
+
+    /** フリック判定幅（dp）。これ以上動かしたらフリック。 */
+    fun flickThresholdDp(context: Context) = sp(context).getInt("flick_threshold", 16)
+    fun setFlickThresholdDp(context: Context, v: Int) = sp(context).edit().putInt("flick_threshold", v).apply()
+
+    /** ケータイ入力で、この間隔（ミリ秒）をあけたら次の文字にする。 */
+    fun toggleTimeoutMs(context: Context) = sp(context).getInt("toggle_timeout", 480)
+    fun setToggleTimeoutMs(context: Context, v: Int) = sp(context).edit().putInt("toggle_timeout", v).apply()
+
+    // ---- たて・よこ別々 ----
+
+    /** 高さ（％。100 が標準）。 */
+    fun heightPercent(context: Context, landscape: Boolean) = sp(context).getInt(if (landscape) "height_land" else "height_port", 100)
+    fun setHeightPercent(context: Context, landscape: Boolean, v: Int) =
+        sp(context).edit().putInt(if (landscape) "height_land" else "height_port", v).apply()
+
+    /** 縦向きの片手入力。 */
+    fun oneHand(context: Context): OneHand =
+        runCatching { OneHand.valueOf(sp(context).getString("one_hand", null)!!) }.getOrDefault(OneHand.FULL)
+    fun setOneHand(context: Context, v: OneHand) = sp(context).edit().putString("one_hand", v.name).apply()
+
     fun landscapeLayout(context: Context): LandscapeLayout =
         runCatching { LandscapeLayout.valueOf(sp(context).getString(KEY_LANDSCAPE_LAYOUT, null)!!) }
             .getOrDefault(LandscapeLayout.SPLIT_RIGHT)

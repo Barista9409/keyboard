@@ -24,7 +24,8 @@ class FlickGuide(private val anchor: View) {
         animationStyle = 0
     }
 
-    fun show(chars: Map<Flick, String>, keyRect: RectF, direction: Flick) {
+    /** @param above キーの1つ上に出す（文字1つだけのポップアップのとき） */
+    fun show(chars: Map<Flick, String>, keyRect: RectF, direction: Flick, above: Boolean = false) {
         view.chars = chars
         view.direction = direction
         val w = keyRect.width()
@@ -36,7 +37,7 @@ class FlickGuide(private val anchor: View) {
         val loc = IntArray(2)
         anchor.getLocationInWindow(loc)
         val x = (loc[0] + keyRect.centerX() - pw / 2f).toInt()
-        val y = (loc[1] + keyRect.centerY() - ph / 2f).toInt()
+        val y = (loc[1] + keyRect.centerY() - ph / 2f - if (above) h else 0f).toInt()
         try {
             if (popup.isShowing) {
                 popup.update(x, y, pw, ph)

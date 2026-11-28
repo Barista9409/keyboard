@@ -55,25 +55,8 @@ class SettingsActivity : Activity() {
             getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
         })
 
-        col.addView(heading("2. 入力方式"))
-        col.addView(radioGroup(
-            listOf(
-                InputMode.FLICK to "フリック",
-                InputMode.FLICK_TOGGLE to "フリック＋トグル",
-                InputMode.TOGGLE to "トグルのみ",
-            ),
-            Prefs.inputMode(this),
-        ) { Prefs.setInputMode(this, it) })
-
-        col.addView(heading("3. 横向きの配置"))
-        col.addView(radioGroup(
-            listOf(
-                LandscapeLayout.SPLIT_RIGHT to "分割・右手用",
-                LandscapeLayout.SPLIT_LEFT to "分割・左手用",
-                LandscapeLayout.CENTER to "まとめて中央",
-            ),
-            Prefs.landscapeLayout(this),
-        ) { Prefs.setLandscapeLayout(this, it) })
+        col.addView(heading("2. キーボードの設定"))
+        addKeyboardSection(col)
 
         col.addView(heading("試し打ち"))
         col.addView(EditText(this).apply { hint = "ここをタップして入力" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -122,6 +105,123 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         installPermissionButton.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+    }
+
+    // ---- キーボードの設定（Simeji と同じ並び） ----
+
+    private var landscapeTab = false
+    private lateinit var orientationArea: LinearLayout
+
+    private fun addKeyboardSection(col: LinearLayout) {
+        // たて／よこ の切り替え
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val port = Button(this)
+        val land = Button(this)
+        fun mark() {
+            port.text = (if (!landscapeTab) "● " else "") + "たて"
+            land.text = (if (landscapeTab) "● " else "") + "よこ"
+        }
+        port.setOnClickListener { landscapeTab = false; mark(); buildOrientationArea() }
+        land.setOnClickListener { landscapeTab = true; mark(); buildOrientationArea() }
+        mark()
+        tabs.addView(port, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        tabs.addView(land, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        col.addView(tabs)
+
+        // フリックの詳細設定（たてよこ共通。開閉できる）
+        val detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val toggleHeader = TextView(this).apply {
+            text = "フリックの詳細設定　∨"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            val p = (12 * dp).toInt()
+            setPadding(0, p, 0, p)
+            setOnClickListener {
+                val open = detail.visibility != View.VISIBLE
+                detail.visibility = if (open) View.VISIBLE else View.GONE
+                text = "フリックの詳細設定　" + if (open) "∧" else "∨"
+            }
+        }
+        col.addView(toggleHeader)
+        detail.addView(switchRow("ケータイ入力を併用", Prefs.inputMode(this) != InputMode.FLICK) {
+            Prefs.setInputMode(this, if (it) InputMode.FLICK_TOGGLE else InputMode.FLICK)
+        })
+        detail.addView(switchRow("ポップアップを表示", Prefs.showPopup(this)) { Prefs.setShowPopup(this, it) })
+        detail.addView(switchRow("長押しでポップアップ", Prefs.longPressPopup(this)) { Prefs.setLongPressPopup(this, it) })
+        detail.addView(switchRow("フリックを表示", Prefs.showFlick(this)) { Prefs.setShowFlick(this, it) })
+        detail.addView(sliderRow("フリック判定幅", 4, 60, Prefs.flickThresholdDp(this)) { Prefs.setFlickThresholdDp(this, it) })
+        detail.addView(sliderRow("ケータイ確定する間隔（ミリ秒）", 100, 2000, Prefs.toggleTimeoutMs(this)) { Prefs.setToggleTimeoutMs(this, it) })
+        col.addView(detail)
+
+        // たて・よこ別々の設定
+        orientationArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(orientationArea)
+        buildOrientationArea()
+    }
+
+    private fun buildOrientationArea() {
+        val area = orientationArea
+        area.removeAllViews()
+        val land = landscapeTab
+        area.addView(sliderRow("高さ調整（${if (land) "よこ" else "たて"}）", 50, 150, Prefs.heightPercent(this, land)) {
+            Prefs.setHeightPercent(this, land, it)
+        })
+        if (!land) {
+            area.addView(body("片手入力"))
+            area.addView(radioGroup(
+                listOf(OneHand.FULL to "全幅", OneHand.LEFT to "左寄", OneHand.RIGHT to "右寄"),
+                Prefs.oneHand(this), horizontal = true,
+            ) { Prefs.setOneHand(this, it) })
+        } else {
+            area.addView(body("横向きの配置"))
+            area.addView(radioGroup(
+                listOf(
+                    LandscapeLayout.SPLIT_RIGHT to "分割・右手用",
+                    LandscapeLayout.SPLIT_LEFT to "分割・左手用",
+                    LandscapeLayout.CENTER to "まとめて中央",
+                ),
+                Prefs.landscapeLayout(this),
+            ) { Prefs.setLandscapeLayout(this, it) })
+        }
+    }
+
+    private fun switchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        isChecked = checked
+        val p = (10 * dp).toInt()
+        setPadding(0, p, 0, p)
+        setOnCheckedChangeListener { _, on -> onChange(on) }
+    }
+
+    private fun sliderRow(label: String, min: Int, max: Int, value: Int, onChange: (Int) -> Unit): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (8 * dp).toInt(), 0, (4 * dp).toInt())
+        }
+        box.addView(body(label))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val valueText = TextView(this).apply {
+            text = value.toString()
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            minWidth = (48 * dp).toInt()
+            gravity = android.view.Gravity.END
+        }
+        val bar = android.widget.SeekBar(this).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, max - min)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                    valueText.text = (p + min).toString()
+                    if (fromUser) onChange(p + min)
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) = Unit
+            })
+        }
+        row.addView(bar, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(valueText)
+        box.addView(row)
+        return box
     }
 
     // ---- アプリの更新 ----
@@ -263,8 +363,9 @@ class SettingsActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    private fun <T> radioGroup(options: List<Pair<T, String>>, current: T, onChange: (T) -> Unit) =
+    private fun <T> radioGroup(options: List<Pair<T, String>>, current: T, horizontal: Boolean = false, onChange: (T) -> Unit) =
         RadioGroup(this).apply {
+            orientation = if (horizontal) RadioGroup.HORIZONTAL else RadioGroup.VERTICAL
             for ((value, label) in options) {
                 val rb = RadioButton(this@SettingsActivity).apply {
                     text = label

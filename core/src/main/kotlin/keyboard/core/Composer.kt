@@ -29,13 +29,19 @@ class Composer {
     /** トグル中のキー（同じキーをもう一度タップすると次の文字に変わる）。 */
     private var toggleKey: KanaKey? = null
     private var toggleIndex: Int = 0
+    private var lastTapAt: Long = 0
+
+    /** トグル入力で、同じキーをこの時間（ミリ秒）以上あけて押したら次の文字にする。0 なら時間では区切らない。 */
+    var toggleTimeoutMs: Long = 0
 
     val text: String get() = buf.toString()
     val isEmpty: Boolean get() = buf.isEmpty()
 
     /** かなキーのタップ。 */
-    fun tap(key: KanaKey, mode: InputMode) {
-        if (mode.toggleEnabled && toggleKey === key && cursor > 0) {
+    fun tap(key: KanaKey, mode: InputMode, now: Long = 0) {
+        val expired = toggleTimeoutMs > 0 && now - lastTapAt >= toggleTimeoutMs
+        lastTapAt = now
+        if (mode.toggleEnabled && toggleKey === key && cursor > 0 && !expired) {
             toggleIndex = (toggleIndex + 1) % key.toggle.size
             replaceBeforeCursor(key.toggle[toggleIndex])
         } else {
@@ -48,9 +54,9 @@ class Composer {
     }
 
     /** かなキーのフリック。 */
-    fun flick(key: KanaKey, direction: Flick, mode: InputMode) {
+    fun flick(key: KanaKey, direction: Flick, mode: InputMode, now: Long = 0) {
         if (!mode.flickEnabled || direction == Flick.CENTER) {
-            tap(key, mode)
+            tap(key, mode, now)
             return
         }
         val c = key.charFor(direction) ?: return

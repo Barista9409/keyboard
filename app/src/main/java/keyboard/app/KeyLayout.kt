@@ -78,9 +78,15 @@ class Key(val spec: KeySpec, val row: Int, val col: Int = -1, val ux: Float = 0f
 /** 横向きのときの配置。 */
 enum class LandscapeLayout { SPLIT_RIGHT, SPLIT_LEFT, CENTER }
 
+/** 縦向きの片手入力：全幅／左寄／右寄。 */
+enum class OneHand { FULL, LEFT, RIGHT }
+
 object KeyLayout {
     const val COLS = 5
     const val ROWS = 4
+
+    /** 片手入力のときの幅（画面の幅に対する割合）。 */
+    const val ONE_HAND_RATIO = 0.8f
 
     /** 英字キーボードの1段の幅（キー1個分を1とした単位）。 */
     const val ALPHA_UNITS = 10f

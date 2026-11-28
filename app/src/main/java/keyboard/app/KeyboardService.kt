@@ -124,9 +124,17 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         shift.reset()
         inputMode = Prefs.inputMode(this)
         if (!restarting) mode = initialMode(info)
+        composer.toggleTimeoutMs = Prefs.toggleTimeoutMs(this).toLong()
         keyboardView?.let {
+            val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             it.inputMode = inputMode
             it.landscapeLayout = Prefs.landscapeLayout(this)
+            it.oneHand = Prefs.oneHand(this)
+            it.heightScale = Prefs.heightPercent(this, landscape) / 100f
+            it.showPopup = Prefs.showPopup(this)
+            it.longPressPopup = Prefs.longPressPopup(this)
+            it.showFlick = Prefs.showFlick(this)
+            it.flickThreshold = Prefs.flickThresholdDp(this) * resources.displayMetrics.density
             it.cancel()
         }
         refresh()
@@ -186,7 +194,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     override fun onKana(spec: KeySpec.Kana, direction: Flick) {
         // 候補を選んだ後に続けて打ったら、選んだ候補で確定してから入力する
         if (selected >= 0) commitCandidate(selected)
-        composer.flick(spec.key, direction, inputMode)
+        composer.flick(spec.key, direction, inputMode, SystemClock.uptimeMillis())
         textChanged()
     }
 

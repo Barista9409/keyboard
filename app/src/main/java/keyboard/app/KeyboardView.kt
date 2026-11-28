@@ -89,6 +89,36 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
 
     var inputMode: InputMode = InputMode.FLICK
+
+    /** ポップアップ（押した文字を大きく表示）。 */
+    var showPopup = true
+
+    /** 長押ししたときだけポップアップを出す。 */
+    var longPressPopup = false
+
+    /** フリック中に上下左右の文字を十字に表示する。 */
+    var showFlick = true
+
+    /** フリック判定幅（px）。 */
+    var flickThreshold = 16f * resources.displayMetrics.density
+
+    /** 高さの倍率（設定の「高さ調整」）。 */
+    var heightScale = 1f
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
+    /** 縦向きの片手入力。 */
+    var oneHand: OneHand = OneHand.FULL
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
     var landscapeLayout: LandscapeLayout = LandscapeLayout.SPLIT_RIGHT
         set(value) {
             if (field != value) {
@@ -102,7 +132,6 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private val gap = 3f * density
     private val outerPad = 4f * density
     private val radius = 6f * density
-    private val flickThreshold = 20f * density
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -123,6 +152,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     /** 押されているキー（指1本につき1つ）。 */
     private class Press(val pointerId: Int, val key: Key, val downX: Float, val downY: Float) {
         var direction = Flick.CENTER
+        var popupArmed = false // 「長押しでポップアップ」のとき、長押しになったか
         var consumed = false // 長押しやリピートで処理済み
     }
 
@@ -147,7 +177,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     fun rowHeight(): Float {
         val (_, h) = screenSize()
         val ratio = if (isLandscape) KeyLayout.LANDSCAPE_HEIGHT_RATIO else KeyLayout.PORTRAIT_HEIGHT_RATIO
-        return h * ratio / KeyLayout.ROWS
+        return h * ratio / KeyLayout.ROWS * heightScale
     }
 
     /** キーボード全体の高さ（記号パネルも同じ高さにする）。 */
@@ -165,19 +195,23 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     private fun layoutKeys() {
         if (width == 0 || height == 0) return
         val (sw, sh) = screenSize()
-        val innerW = width - outerPad * 2
+        // 縦向きの片手入力：幅を縮めて左か右に寄せる
+        val fullW = width - outerPad * 2
+        val oneHandOn = !isLandscape && oneHand != OneHand.FULL
+        val innerW = if (oneHandOn) fullW * KeyLayout.ONE_HAND_RATIO else fullW
+        val left = outerPad + if (oneHandOn && oneHand == OneHand.RIGHT) fullW - innerW else 0f
         val rowH = (height - outerPad * 2) / KeyLayout.ROWS
         if (kind == LayoutKind.ALPHA) {
             val unit = innerW / KeyLayout.ALPHA_UNITS
             for (k in keys) {
-                val x = outerPad + k.ux * unit
+                val x = left + k.ux * unit
                 val y = outerPad + k.row * rowH
                 k.hit.set(x, y, x + k.uw * unit, y + rowH)
             }
         } else {
             val (xs, colW) = KeyLayout.columns(innerW, isLandscape, landscapeLayout, minOf(sw, sh).toFloat())
             for (k in keys) {
-                val x = outerPad + xs[k.col]
+                val x = left + xs[k.col]
                 val y = outerPad + k.row * rowH
                 k.hit.set(x, y, x + colW, y + rowH)
             }
@@ -361,7 +395,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     /** フリックガイドに出す文字。英字は ⇧ に合わせる。 */
     private fun guideChars(spec: KeySpec): Map<Flick, String>? = when (spec) {
-        is KeySpec.Kana -> if (inputMode.flickEnabled) spec.chars else null
+        is KeySpec.Kana -> if (inputMode.flickEnabled) spec.chars else mapOf(Flick.CENTER to spec.key.center)
         is KeySpec.Text -> if (spec.letter) {
             spec.chars.mapValues { (d, c) -> if (d == Flick.CENTER) (if (shifted) c.uppercase() else c.lowercase()) else c }
         } else {
@@ -370,12 +404,36 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         is KeySpec.Func -> null
     }
 
+    /**
+     * ポップアップを出す。
+     * - 「フリックを表示」：上下左右の文字を十字に（選んでいる方向を色付き）
+     * - 「ポップアップを表示」だけ：選んでいる文字を1つ大きく
+     * - 「長押しでポップアップ」：長押しになるまで出さない
+     */
+    private fun showGuide(p: Press, dir: Flick) {
+        if (longPressPopup && !p.popupArmed) return
+        val all = guideChars(p.key.spec) ?: return
+        val shown = if (all.containsKey(dir)) dir else Flick.CENTER
+        when {
+            showFlick && all.size > 1 -> guide.show(all, p.key.rect, shown)
+            // 指で隠れないよう、キーの1つ上に出す
+            showPopup -> guide.show(mapOf(Flick.CENTER to all.getValue(shown)), p.key.rect, Flick.CENTER, above = true)
+            else -> guide.dismiss()
+        }
+    }
+
+    private val armPopup = Runnable {
+        val p = press ?: return@Runnable
+        p.popupArmed = true
+        showGuide(p, p.direction)
+    }
+
     private fun startPress(p: Press) {
         press = p
         performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         when (val spec = p.key.spec) {
             is KeySpec.Kana, is KeySpec.Text -> {
-                guideChars(spec)?.let { guide.show(it, p.key.rect, Flick.CENTER) }
+                if (longPressPopup) handler.postDelayed(armPopup, POPUP_DELAY_MS) else showGuide(p, Flick.CENTER)
                 if (spec is KeySpec.Text && spec.chars.containsKey(Flick.UP)) {
                     handler.postDelayed(longPress, LONG_PRESS_MS)
                 }
@@ -409,7 +467,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             is KeySpec.Text -> if (p.direction == Flick.CENTER) {
                 p.consumed = true
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                guideChars(spec)?.let { guide.show(it, p.key.rect, Flick.UP) }
+                p.popupArmed = true
+                showGuide(p, Flick.UP)
                 listener.onText(spec, Flick.UP)
             }
             is KeySpec.Func -> if (listener.onLongPress(spec.action)) {
@@ -435,14 +494,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         if (dir != p.direction) {
             p.direction = dir
             if (dir != Flick.CENTER) handler.removeCallbacks(longPress)
-            val shown = if (spec is KeySpec.Text && !spec.chars.containsKey(dir)) Flick.CENTER else dir
-            guideChars(spec)?.let { guide.show(it, p.key.rect, shown) }
+            showGuide(p, dir)
         }
     }
 
     private fun release(p: Press) {
         handler.removeCallbacks(repeat)
         handler.removeCallbacks(longPress)
+        handler.removeCallbacks(armPopup)
         guide.dismiss()
         press = null
         if (!p.consumed) {
@@ -458,6 +517,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     fun cancel() {
         handler.removeCallbacks(repeat)
         handler.removeCallbacks(longPress)
+        handler.removeCallbacks(armPopup)
         guide.dismiss()
         press = null
         invalidate()
@@ -472,5 +532,6 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         private const val REPEAT_START_MS = 400L
         private const val REPEAT_INTERVAL_MS = 50L
         private const val LONG_PRESS_MS = 400L
+        private const val POPUP_DELAY_MS = 300L
     }
 }
