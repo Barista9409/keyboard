@@ -47,125 +47,27 @@ class SettingsActivity : Activity() {
         Updater.schedule(this)
         Engine.init(this)
 
-        val col = LinearLayout(this).apply {
+        section = intent.getStringExtra(EXTRA_SECTION)?.let { id -> Section.entries.firstOrNull { it.name == id } }
+        section?.let { title = it.label }
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (12 * dp).toInt()
             setPadding(p, p, p, (32 * dp).toInt())
         }
-
-        // ---- キーボードの準備 ----
-        col.addView(sectionTitle("キーボードの準備"))
-        col.addView(card {
-            readyText = rowText("", 15f).apply { setPadding(pad, pad, pad, pad / 2) }
-            addView(readyText)
-            addView(linkRow("キーボードを有効にする", "ほかのキーボードはオフにすると、地球儀ボタンが出ません") {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            })
-            addView(divider())
-            addView(linkRow("使うキーボードを選ぶ") {
-                getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-            })
-            addView(divider())
-            addView(EditText(this@SettingsActivity).apply {
-                hint = "試し打ち：ここをタップして入力"
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
-        })
-
-        // ---- 入力と変換 ----
-        col.addView(sectionTitle("入力と変換"))
-        col.addView(card {
-            addView(choiceRow(
-                "日本語の入力方法",
-                listOf(InputMode.FLICK to "フリック", InputMode.TOGGLE to "ケータイ入力", InputMode.FLICK_TOGGLE to "フリック＋ケータイ"),
-                { Prefs.inputMode(this@SettingsActivity) },
-                "ケータイ入力：同じキーを続けて押して文字を選ぶ（あ→い→う）",
-            ) { Prefs.setInputMode(this@SettingsActivity, it) })
-            addView(divider())
-            addView(valueRow("英語の入力方法", "QWERTY"))
-            addView(divider())
-            addView(choiceRow(
-                "キーボードのデフォルト言語",
-                listOf(false to "日本語", true to "英語"),
-                { Prefs.defaultEnglish(this@SettingsActivity) },
-            ) { Prefs.setDefaultEnglish(this@SettingsActivity, it) })
-            addView(divider())
-            addView(switchRow("予測変換", "打った読みの続きを予測した候補を出す（日本語・英語）", Prefs.prediction(this@SettingsActivity)) {
-                Prefs.setPrediction(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(switchRow("変換学習", "確定した変換・英単語・顔文字を覚えて前に出す", Prefs.learning(this@SettingsActivity)) {
-                Prefs.setLearning(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
-        })
-
-        // ---- 見た目 ----
-        col.addView(sectionTitle("見た目"))
-        col.addView(card {
-            addView(choiceRow(
-                "テーマ",
-                ThemeChoice.entries.map { it to it.label },
-                { Prefs.theme(this@SettingsActivity) },
-                "キーボードの色。「端末に合わせる」はダークモードで自動的にダークに",
-            ) { Prefs.setTheme(this@SettingsActivity, it) })
-            addView(divider())
-            addView(choiceRow(
-                "キーの文字の大きさ",
-                listOf(85 to "小さめ", 100 to "標準", 115 to "大きめ"),
-                { Prefs.keyTextPercent(this@SettingsActivity) },
-            ) { Prefs.setKeyTextPercent(this@SettingsActivity, it) })
-        })
-
-        // ---- キーの操作 ----
-        col.addView(sectionTitle("キーの操作"))
-        col.addView(card {
-            addView(switchRow("ポップアップを表示", "いま入力される文字を色付きで強調（フリック表示がオフならキーの上に大きく）", Prefs.showPopup(this@SettingsActivity)) {
-                Prefs.setShowPopup(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(switchRow("長押しでポップアップ", "十字やポップアップを、少し押し続けたときだけ出す", Prefs.longPressPopup(this@SettingsActivity)) {
-                Prefs.setLongPressPopup(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(switchRow("フリックを表示", "押したとき、上下左右に入る文字を十字に出す", Prefs.showFlick(this@SettingsActivity)) {
-                Prefs.setShowFlick(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(sliderRow("フリック判定幅", "これ以上指を動かしたらフリック", 4, 60, Prefs.flickThresholdDp(this@SettingsActivity)) {
-                Prefs.setFlickThresholdDp(this@SettingsActivity, it)
-            })
-            addView(divider())
-            addView(sliderRow("ケータイ確定する間隔（ミリ秒）", "同じキーをこれ以上あけて押すと次の文字", 100, 2000, Prefs.toggleTimeoutMs(this@SettingsActivity)) {
-                Prefs.setToggleTimeoutMs(this@SettingsActivity, it)
-            })
-        })
-
-        // ---- 大きさ・配置（たて・よこ別々） ----
-        col.addView(sectionTitle("大きさ・配置"))
-        col.addView(card {
-            addView(orientationTabs())
-            orientationArea = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
-            addView(orientationArea)
-            buildOrientationArea()
-        })
-
-        // ---- 辞書 ----
-        col.addView(sectionTitle("辞書"))
-        col.addView(card {
-            addView(linkRow("辞書を開く", "単語と顔文字の一覧。追加・編集・非表示・取り込み") {
-                startActivity(Intent(this@SettingsActivity, DictionaryActivity::class.java))
-            })
-        })
-
-        // ---- アプリ ----
-        col.addView(sectionTitle("アプリ"))
-        col.addView(card { addUpdateRows(this) })
-
+        when (section) {
+            null -> Unit // メニューは onResume で作る（戻ってきたとき、今の設定の説明を新しくするため）
+            Section.READY -> buildReady(root)
+            Section.INPUT -> buildInput(root)
+            Section.LOOK -> buildLook(root)
+            Section.KEYS -> buildKeys(root)
+            Section.SIZE -> buildSize(root)
+            Section.DICT -> buildDict(root)
+            Section.APP -> buildApp(root)
+        }
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(BG)
-            addView(col, MATCH_PARENT, WRAP_CONTENT)
+            addView(root, MATCH_PARENT, WRAP_CONTENT)
         })
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -173,8 +75,10 @@ class SettingsActivity : Activity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
-        showNotesOnceAfterUpdate()
-        showCrashLog()
+        if (section == null) {
+            showNotesOnceAfterUpdate()
+            showCrashLog()
+        }
     }
 
     override fun onStart() {
@@ -190,8 +94,9 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
-        updateReady()
+        if (section == null) buildMenu()
+        if (::installPermissionRow.isInitialized) installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+        if (::readyText.isInitialized) updateReady()
         // インストールの許可から戻ってきたら、続きを進める
         if (autoProceed && updater.canInstall()) proceed(updater.state)
     }
@@ -220,6 +125,196 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this, "学習をリセットしました", Toast.LENGTH_SHORT).show()
             }
             .show()
+    }
+
+    private fun buildReady(col: LinearLayout) {
+        col.addView(card {
+            readyText = rowText("", 15f).apply { setPadding(pad, pad, pad, pad / 2) }
+            addView(readyText)
+            addView(linkRow("キーボードを有効にする", "ほかのキーボードはオフにすると、地球儀ボタンが出ません") {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            })
+            addView(divider())
+            addView(linkRow("使うキーボードを選ぶ") {
+                getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            })
+            addView(divider())
+            addView(EditText(this@SettingsActivity).apply {
+                hint = "試し打ち：ここをタップして入力"
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
+        })
+    }
+
+    private fun buildInput(col: LinearLayout) {
+        col.addView(card {
+            addView(choiceRow(
+                "日本語の入力方法",
+                listOf(InputMode.FLICK to "フリック", InputMode.TOGGLE to "ケータイ入力", InputMode.FLICK_TOGGLE to "フリック＋ケータイ"),
+                { Prefs.inputMode(this@SettingsActivity) },
+                "ケータイ入力：同じキーを続けて押して文字を選ぶ（あ→い→う）",
+            ) { Prefs.setInputMode(this@SettingsActivity, it) })
+            addView(divider())
+            addView(valueRow("英語の入力方法", "QWERTY"))
+            addView(divider())
+            addView(choiceRow(
+                "キーボードのデフォルト言語",
+                listOf(false to "日本語", true to "英語"),
+                { Prefs.defaultEnglish(this@SettingsActivity) },
+            ) { Prefs.setDefaultEnglish(this@SettingsActivity, it) })
+            addView(divider())
+            addView(switchRow("予測変換", "打った読みの続きを予測した候補を出す（日本語・英語）", Prefs.prediction(this@SettingsActivity)) {
+                Prefs.setPrediction(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("変換学習", "確定した変換・英単語・顔文字を覚えて前に出す", Prefs.learning(this@SettingsActivity)) {
+                Prefs.setLearning(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
+        })
+    }
+
+    private fun buildLook(col: LinearLayout) {
+        col.addView(card {
+            addView(choiceRow(
+                "テーマ",
+                ThemeChoice.entries.map { it to it.label },
+                { Prefs.theme(this@SettingsActivity) },
+                "キーボードの色。「端末に合わせる」はダークモードで自動的にダークに",
+            ) { Prefs.setTheme(this@SettingsActivity, it) })
+            addView(divider())
+            addView(choiceRow(
+                "キーの文字の大きさ",
+                listOf(85 to "小さめ", 100 to "標準", 115 to "大きめ"),
+                { Prefs.keyTextPercent(this@SettingsActivity) },
+            ) { Prefs.setKeyTextPercent(this@SettingsActivity, it) })
+        })
+    }
+
+    private fun buildKeys(col: LinearLayout) {
+        col.addView(card {
+            addView(switchRow("ポップアップを表示", "いま入力される文字を色付きで強調（フリック表示がオフならキーの上に大きく）", Prefs.showPopup(this@SettingsActivity)) {
+                Prefs.setShowPopup(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("長押しでポップアップ", "十字やポップアップを、少し押し続けたときだけ出す", Prefs.longPressPopup(this@SettingsActivity)) {
+                Prefs.setLongPressPopup(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("フリックを表示", "押したとき、上下左右に入る文字を十字に出す", Prefs.showFlick(this@SettingsActivity)) {
+                Prefs.setShowFlick(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(sliderRow("フリック判定幅", "これ以上指を動かしたらフリック", 4, 60, Prefs.flickThresholdDp(this@SettingsActivity)) {
+                Prefs.setFlickThresholdDp(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(sliderRow("ケータイ確定する間隔（ミリ秒）", "同じキーをこれ以上あけて押すと次の文字", 100, 2000, Prefs.toggleTimeoutMs(this@SettingsActivity)) {
+                Prefs.setToggleTimeoutMs(this@SettingsActivity, it)
+            })
+        })
+    }
+
+    private fun buildSize(col: LinearLayout) {
+        col.addView(card {
+            addView(orientationTabs())
+            orientationArea = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
+            addView(orientationArea)
+            buildOrientationArea()
+        })
+    }
+
+    private fun buildDict(col: LinearLayout) {
+        col.addView(card {
+            addView(linkRow("辞書を開く", "単語と顔文字の一覧。追加・編集・非表示・取り込み") {
+                startActivity(Intent(this@SettingsActivity, DictionaryActivity::class.java))
+            })
+        })
+    }
+
+    private fun buildApp(col: LinearLayout) {
+        col.addView(card { addUpdateRows(this) })
+    }
+
+    // ---- メニュー（グループの一覧） ----
+
+    /** 設定のグループ。メニューから開く。 */
+    private enum class Section(val label: String) {
+        READY("キーボードの準備"),
+        INPUT("入力と変換"),
+        LOOK("見た目"),
+        KEYS("キーの操作"),
+        SIZE("大きさ・配置"),
+        DICT("辞書"),
+        APP("アプリ"),
+    }
+
+    private var section: Section? = null
+    private lateinit var root: LinearLayout
+    private var menuAppSub: TextView? = null
+
+    private fun open(s: Section) {
+        startActivity(Intent(this, SettingsActivity::class.java).putExtra(EXTRA_SECTION, s.name))
+    }
+
+    /** メニュー：グループごとの行に、今の設定を小さく出す。 */
+    private fun buildMenu() {
+        root.removeAllViews()
+        val c = this
+        val modeLabel = when (Prefs.inputMode(c)) {
+            InputMode.FLICK -> "フリック"
+            InputMode.TOGGLE -> "ケータイ入力"
+            InputMode.FLICK_TOGGLE -> "フリック＋ケータイ"
+        }
+        fun onOff(b: Boolean) = if (b) "オン" else "オフ"
+        root.addView(sectionTitle("設定"))
+        root.addView(card {
+            addView(linkRow(Section.READY.label, readySummary()) { open(Section.READY) })
+            addView(divider())
+            addView(linkRow(Section.INPUT.label, "$modeLabel・予測変換${onOff(Prefs.prediction(c))}・学習${onOff(Prefs.learning(c))}") { open(Section.INPUT) })
+            addView(divider())
+            addView(linkRow(Section.LOOK.label, "${Prefs.theme(c).label}・文字の大きさ ${Prefs.keyTextPercent(c)}%") { open(Section.LOOK) })
+            addView(divider())
+            addView(linkRow(Section.KEYS.label, "ポップアップ${onOff(Prefs.showPopup(c))}・フリック表示${onOff(Prefs.showFlick(c))}") { open(Section.KEYS) })
+            addView(divider())
+            addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
+        })
+        root.addView(sectionTitle("辞書とアプリ"))
+        root.addView(card {
+            addView(linkRow(Section.DICT.label, "単語と顔文字の一覧・追加・取り込み") {
+                startActivity(Intent(this@SettingsActivity, DictionaryActivity::class.java))
+            })
+            addView(divider())
+            val appRow = linkRow(Section.APP.label, "今の版 ${updater.currentVersionName}") { open(Section.APP) }
+            addView(appRow)
+            menuAppSub = findSubText(appRow)
+        })
+        showMenuUpdate(updater.state)
+    }
+
+    private fun readySummary(): String {
+        val imm = getSystemService(InputMethodManager::class.java)
+        val enabled = imm?.enabledInputMethodList?.any { it.packageName == packageName } == true
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
+        return when {
+            enabled && current.startsWith("$packageName/") -> "✓ このキーボードを使っています"
+            enabled -> "有効。使うキーボードに選んでください"
+            else -> "まだ有効になっていません"
+        }
+    }
+
+    /** 行の説明文（2つめの文字）を探す。 */
+    private fun findSubText(row: View): TextView? =
+        ((row as? LinearLayout)?.getChildAt(0) as? LinearLayout)?.getChildAt(1) as? TextView
+
+    /** メニューの「アプリ」の行に、新しい版があることを出す。 */
+    private fun showMenuUpdate(s: Updater.State) {
+        val sub = menuAppSub ?: return
+        sub.text = when (s) {
+            is Updater.State.Available, is Updater.State.Ready -> "新しい版があります（今の版 ${updater.currentVersionName}）"
+            else -> "今の版 ${updater.currentVersionName}"
+        }
+        sub.setTextColor(if (s is Updater.State.Available || s is Updater.State.Ready) ACCENT else UiColors.subText)
     }
 
     // ---- 大きさ・配置 ----
@@ -338,6 +433,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun showUpdateState(s: Updater.State) {
+        showMenuUpdate(s)
+        if (!::updateStatus.isInitialized) return
         val (status, label) = when (s) {
             Updater.State.Idle -> "" to "更新を確認"
             Updater.State.Checking -> "確認しています…" to "更新を確認"
@@ -543,6 +640,7 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        private const val EXTRA_SECTION = "section"
         private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
         private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
     }
