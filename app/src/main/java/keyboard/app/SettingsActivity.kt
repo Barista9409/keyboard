@@ -175,6 +175,8 @@ class SettingsActivity : Activity() {
         super.onResume()
         installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
         updateReady()
+        // インストールの許可から戻ってきたら、続きを進める
+        if (autoProceed && updater.canInstall()) proceed(updater.state)
     }
 
     /** このキーボードが有効か・選ばれているかを表示する。 */
@@ -288,14 +290,33 @@ class SettingsActivity : Activity() {
         box.addView(linkRow("使っているデータのライセンス") { showLicenses() })
     }
 
+    /** 更新ボタンを押したら、確認 → ダウンロード → インストールまで続けて進める。 */
+    private var autoProceed = false
+
     private fun onUpdateButton() {
-        when (val s = updater.state) {
+        autoProceed = true
+        when (updater.state) {
+            // まだ確認していない・最新・失敗 → もう一度確認し、新しい版があればそのまま続ける
+            Updater.State.Idle, Updater.State.UpToDate, is Updater.State.Failed -> updater.check()
+            else -> proceed(updater.state)
+        }
+    }
+
+    private fun proceed(s: Updater.State) {
+        if (!autoProceed) return
+        when (s) {
             is Updater.State.Available -> updater.download(s.release)
-            is Updater.State.Ready -> {
-                if (updater.canInstall()) updater.install(s.file) else startActivity(updater.installPermissionIntent())
+            is Updater.State.Ready -> if (updater.canInstall()) {
+                autoProceed = false
+                updater.install(s.file)
+            } else {
+                // 許可して戻ってきたら onResume で続きを進める
+                startActivity(updater.installPermissionIntent())
             }
             is Updater.State.Checking, is Updater.State.Downloading, is Updater.State.Installing -> Unit
-            else -> updater.check()
+            // 最新だった・失敗した → ここで止める（次に押すまで勝手に進めない）
+            is Updater.State.UpToDate, is Updater.State.Failed -> autoProceed = false
+            Updater.State.Idle -> Unit
         }
     }
 
@@ -304,15 +325,16 @@ class SettingsActivity : Activity() {
             Updater.State.Idle -> "" to "更新を確認"
             Updater.State.Checking -> "確認しています…" to "更新を確認"
             Updater.State.UpToDate -> "最新の版です" to "更新を確認"
-            is Updater.State.Available -> "新しい版 ${s.release.versionName} があります\n${s.release.notes}" to "ダウンロードして更新"
+            is Updater.State.Available -> "新しい版 ${s.release.versionName} があります\n${s.release.notes}" to "更新する"
             is Updater.State.Downloading -> "ダウンロードしています… ${s.percent}%" to "ダウンロード中"
-            is Updater.State.Ready -> "新しい版 ${s.release.versionName} の準備ができました\n${s.release.notes}" to "インストールする"
+            is Updater.State.Ready -> "新しい版 ${s.release.versionName} の準備ができました\n${s.release.notes}" to "更新する"
             Updater.State.Installing -> "インストールしています…" to "インストール中"
             is Updater.State.Failed -> s.message to "もう一度確認"
         }
         updateStatus.text = status
         updateButton.text = label
         updateButton.isEnabled = s !is Updater.State.Checking && s !is Updater.State.Downloading && s !is Updater.State.Installing
+        proceed(s)
     }
 
     private fun showHistory() {
