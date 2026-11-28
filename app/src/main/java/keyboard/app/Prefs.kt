@@ -71,6 +71,10 @@ object Prefs {
     fun toggleTimeoutMs(context: Context) = sp(context).getInt("toggle_timeout", 480)
     fun setToggleTimeoutMs(context: Context, v: Int) = sp(context).edit().putInt("toggle_timeout", v).apply()
 
+    /** 変換学習（オフのときは覚えず、覚えた内容も使わない）。 */
+    fun learning(context: Context) = sp(context).getBoolean("learning", true)
+    fun setLearning(context: Context, on: Boolean) = sp(context).edit().putBoolean("learning", on).apply()
+
     // ---- 言語設定 ----
 
     /** キーボードを開いたときの言語（true なら英語）。 */

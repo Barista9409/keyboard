@@ -44,6 +44,17 @@ class ConversionTest {
     }
 
     @Test
+    fun learningOffNeitherLearnsNorUsesHistory() {
+        val h = UserHistory().apply { record(w("きょう", "京", 300)) }
+        val e = CandidateEngine(history = h, userDictionary = UserDictionary())
+        assertEquals("京", e.candidates("きょう").first().surface)
+        e.learningEnabled = false
+        assertEquals("きょう", e.candidates("きょう").first().surface) // 覚えた「京」を使わない
+        e.learn("きょう", Candidate("今日", 3, Candidate.Kind.WORD, listOf(w("きょう", "今日", 100))))
+        assertEquals(listOf("京"), h.recent("きょう")) // 覚えない
+    }
+
+    @Test
     fun userDictionaryGroupsKaomojiAndPersistence() {
         val d = UserDictionary()
         d.loadBuiltinKaomoji("# 顔文字\t読み\tカテゴリ\t出典\n(^^)\tにこ かおもじ\t笑顔\tmozc\n(T_T)\tえーん かおもじ\t泣き\tmozc\n")

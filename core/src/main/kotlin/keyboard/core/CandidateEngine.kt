@@ -38,7 +38,10 @@ class CandidateEngine(
         userLexicon = userDictionary.normalLexicon()
     }
 
-    private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history)
+    /** 変換学習。オフのときは覚えず、覚えた内容も使わない。 */
+    var learningEnabled = true
+
+    private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history.takeIf { learningEnabled })
 
     private val converter: Converter?
         get() = system?.let { sys -> Converter({ lexicons() }, sys) }
@@ -54,7 +57,7 @@ class CandidateEngine(
         val wordFor = { surface: String -> lex.firstNotNullOfOrNull { l -> l.lookup(input).firstOrNull { it.surface == surface } } }
 
         // 1. 覚えた表記
-        for (s in history.recent(input)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(wordFor(s))))
+        if (learningEnabled) for (s in history.recent(input)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(wordFor(s))))
 
         // 2. 文全体の変換
         val conv = converter
@@ -79,7 +82,7 @@ class CandidateEngine(
         }
 
         // 4. 予測（覚えた語を先に）
-        for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
+        if (learningEnabled) for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
         val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
         predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
 
@@ -115,6 +118,7 @@ class CandidateEngine(
 
     /** 候補を確定したときに呼ぶ（学習する）。 */
     fun learn(input: String, c: Candidate) {
+        if (!learningEnabled) return
         when (c.kind) {
             Candidate.Kind.KAOMOJI -> userDictionary.used(c.surface, DictGroup.KAOMOJI)
             Candidate.Kind.HIRAGANA, Candidate.Kind.KATAKANA ->

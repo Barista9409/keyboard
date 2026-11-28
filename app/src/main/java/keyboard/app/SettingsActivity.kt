@@ -67,11 +67,19 @@ class SettingsActivity : Activity() {
         col.addView(heading("辞書と学習"))
         col.addView(body("単語と顔文字の一覧（通常／顔文字のグループ）。追加・編集・非表示・一括取り込みができます。"))
         col.addView(button("辞書を開く") { startActivity(Intent(this, DictionaryActivity::class.java)) })
-        col.addView(button("学習データをリセット") {
+
+        col.addView(heading("変換学習"))
+        col.addView(body("確定した変換・英単語・顔文字を覚えて、次から前に出します。オフにすると覚えず、覚えた内容も使いません（オンに戻すとまた使います）。"))
+        col.addView(switchRow("学習する", Prefs.learning(this)) { Prefs.setLearning(this, it) })
+        col.addView(button("学習をリセット") {
             AlertDialog.Builder(this)
-                .setMessage("変換で覚えた内容（${Engine.history.size} 件）を消しますか？ 辞書に登録した単語は消えません。")
+                .setTitle("学習をリセット")
+                .setMessage("日本語の変換で覚えた内容（${Engine.history.size} 件）、英語の予測で覚えた単語、顔文字を使った回数を消します。お気に入りと、辞書に登録した単語は消えません。")
                 .setNegativeButton("やめる", null)
-                .setPositiveButton("消す") { _, _ -> Engine.resetHistory() }
+                .setPositiveButton("リセット") { _, _ ->
+                    Engine.resetHistory()
+                    android.widget.Toast.makeText(this, "学習をリセットしました", android.widget.Toast.LENGTH_SHORT).show()
+                }
                 .show()
         })
 

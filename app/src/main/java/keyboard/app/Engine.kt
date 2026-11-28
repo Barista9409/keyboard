@@ -185,9 +185,11 @@ object Engine {
         saveNow()
     }
 
+    /** 学習をリセット：日本語の変換・英語の予測で覚えた内容と、顔文字を使った回数を消す（お気に入り・登録した単語は残す）。 */
     fun resetHistory() {
         history.clear()
         english.clearLearned()
+        if (userDictionaryReady) dictionary.resetCounts()
         saveNow()
     }
 }

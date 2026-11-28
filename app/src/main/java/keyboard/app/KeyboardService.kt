@@ -141,6 +141,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     /** 設定を読み込んでキーボードに反映する。 */
     private fun applySettings() {
         inputMode = Prefs.inputMode(this)
+        val learning = Prefs.learning(this)
+        Engine.engine.learningEnabled = learning
+        Engine.english.learningEnabled = learning
         composer.toggleTimeoutMs = Prefs.toggleTimeoutMs(this).toLong()
         keyboardView?.let {
             val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -264,7 +267,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         commitPending()
         currentInputConnection?.commitText(item, 1)
         if (panel === kaomojiPanel) {
-            Engine.dictionary.used(item, DictGroup.KAOMOJI)
+            if (Prefs.learning(this)) Engine.dictionary.used(item, DictGroup.KAOMOJI)
             Engine.saveSoon()
         } else {
             Prefs.setRecentSymbols(this, Symbols.pushRecent(Prefs.recentSymbols(this), item))

@@ -166,6 +166,11 @@ class UserDictionary {
     fun export(group: DictGroup): String =
         entries(group).filter { !it.hidden }.joinToString("\n") { "${it.word}\t${it.readings.joinToString(" ")}" }
 
+    /** 使った回数をすべて 0 に戻す（お気に入りは残す）。 */
+    fun resetCounts() {
+        entries.forEach { it.count = 0 }
+    }
+
     fun used(word: String, group: DictGroup) {
         find(word, group)?.let { it.count++ }
     }

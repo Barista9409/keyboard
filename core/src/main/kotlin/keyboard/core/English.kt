@@ -10,6 +10,9 @@ class EnglishEngine(words: List<Pair<String, Long>> = emptyList()) {
     private var freq: Map<String, Long> = emptyMap()
     private val learned = LinkedHashMap<String, Int>()
 
+    /** 学習。オフのときは覚えず、覚えた単語も使わない。 */
+    var learningEnabled = true
+
     init {
         setWords(words)
     }
@@ -38,12 +41,12 @@ class EnglishEngine(words: List<Pair<String, Long>> = emptyList()) {
     fun candidates(input: String, limit: Int = 12): List<String> {
         if (input.isEmpty()) return emptyList()
         val p = input.lowercase()
-        val fromLearned = learned.entries.asSequence()
+        val fromLearned = learned.entries.asSequence().filter { learningEnabled }
             .filter { it.key.startsWith(p) && it.key != p }
             .sortedByDescending { it.value }
             .map { it.key }
         val fromDict = dictPrefix(p).filter { it != p }
-        val exactKnown = p in freq || p in learned
+        val exactKnown = p in freq || (learningEnabled && p in learned)
         val words = buildList {
             add(input) // 打ったそのまま
             if (exactKnown && input != p) add(p)
@@ -78,6 +81,7 @@ class EnglishEngine(words: List<Pair<String, Long>> = emptyList()) {
 
     /** 確定した単語を覚える。 */
     fun learn(word: String) {
+        if (!learningEnabled) return
         val w = word.lowercase()
         if (w.length < 2 || !w.all { it.isLetter() || it == '\'' }) return
         learned[w] = (learned[w] ?: 0) + 1
