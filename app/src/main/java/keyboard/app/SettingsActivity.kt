@@ -5,10 +5,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -16,21 +19,25 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 import keyboard.core.InputMode
 
-/** アプリの設定画面（ランチャーから開く）。 */
+/**
+ * アプリの設定画面（ランチャーから開く）。
+ * 内容ごとにカードにまとめる：キーボードの準備／入力と変換／キーの操作／大きさ・配置／辞書／アプリ
+ */
 class SettingsActivity : Activity() {
 
     private val dp get() = resources.displayMetrics.density
     private lateinit var updater: Updater
     private lateinit var updateStatus: TextView
     private lateinit var updateButton: Button
-    private lateinit var installPermissionButton: Button
+    private lateinit var installPermissionRow: View
+    private lateinit var readyText: TextView
     private val onUpdateState: (Updater.State) -> Unit = { showUpdateState(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,54 +49,105 @@ class SettingsActivity : Activity() {
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = (16 * dp).toInt()
-            setPadding(p, p, p, p)
+            val p = (12 * dp).toInt()
+            setPadding(p, p, p, (32 * dp).toInt())
         }
 
-        col.addView(heading("1. キーボードを使えるようにする"))
-        col.addView(body("「キーボードを有効にする」で、このキーボードをオンにしてください。地球儀ボタン（入力方法の切り替え）が出ないよう、ほかのキーボードと Google 音声入力はオフにするのがおすすめです。"))
-        col.addView(button("キーボードを有効にする") {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        })
-        col.addView(button("使うキーボードを選ぶ") {
-            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-        })
-
-        col.addView(heading("2. キーボードの設定"))
-        addKeyboardSection(col)
-
-        col.addView(heading("3. 言語設定"))
-        addLanguageSection(col)
-
-        col.addView(heading("試し打ち"))
-        col.addView(EditText(this).apply { hint = "ここをタップして入力" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        col.addView(heading("辞書と学習"))
-        col.addView(body("単語と顔文字の一覧（通常／顔文字のグループ）。追加・編集・非表示・一括取り込みができます。"))
-        col.addView(button("辞書を開く") { startActivity(Intent(this, DictionaryActivity::class.java)) })
-
-        col.addView(heading("変換学習"))
-        col.addView(body("確定した変換・英単語・顔文字を覚えて、次から前に出します。オフにすると覚えず、覚えた内容も使いません（オンに戻すとまた使います）。"))
-        col.addView(switchRow("学習する", Prefs.learning(this)) { Prefs.setLearning(this, it) })
-        col.addView(button("学習をリセット") {
-            AlertDialog.Builder(this)
-                .setTitle("学習をリセット")
-                .setMessage("日本語の変換で覚えた内容（${Engine.history.size} 件）、英語の予測で覚えた単語、顔文字を使った回数を消します。お気に入りと、辞書に登録した単語は消えません。")
-                .setNegativeButton("やめる", null)
-                .setPositiveButton("リセット") { _, _ ->
-                    Engine.resetHistory()
-                    android.widget.Toast.makeText(this, "学習をリセットしました", android.widget.Toast.LENGTH_SHORT).show()
-                }
-                .show()
+        // ---- キーボードの準備 ----
+        col.addView(sectionTitle("キーボードの準備"))
+        col.addView(card {
+            readyText = rowText("", 15f).apply { setPadding(pad, pad, pad, pad / 2) }
+            addView(readyText)
+            addView(linkRow("キーボードを有効にする", "ほかのキーボードはオフにすると、地球儀ボタンが出ません") {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            })
+            addView(divider())
+            addView(linkRow("使うキーボードを選ぶ") {
+                getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            })
+            addView(divider())
+            addView(EditText(this@SettingsActivity).apply {
+                hint = "試し打ち：ここをタップして入力"
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
         })
 
-        addUpdateSection(col)
+        // ---- 入力と変換 ----
+        col.addView(sectionTitle("入力と変換"))
+        col.addView(card {
+            addView(choiceRow(
+                "日本語の入力方法",
+                listOf(InputMode.FLICK to "フリック", InputMode.TOGGLE to "ケータイ入力", InputMode.FLICK_TOGGLE to "フリック＋ケータイ"),
+                { Prefs.inputMode(this@SettingsActivity) },
+                "ケータイ入力：同じキーを続けて押して文字を選ぶ（あ→い→う）",
+            ) { Prefs.setInputMode(this@SettingsActivity, it) })
+            addView(divider())
+            addView(valueRow("英語の入力方法", "QWERTY"))
+            addView(divider())
+            addView(choiceRow(
+                "キーボードのデフォルト言語",
+                listOf(false to "日本語", true to "英語"),
+                { Prefs.defaultEnglish(this@SettingsActivity) },
+            ) { Prefs.setDefaultEnglish(this@SettingsActivity, it) })
+            addView(divider())
+            addView(switchRow("予測変換", "打った読みの続きを予測した候補を出す（日本語・英語）", Prefs.prediction(this@SettingsActivity)) {
+                Prefs.setPrediction(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("変換学習", "確定した変換・英単語・顔文字を覚えて前に出す", Prefs.learning(this@SettingsActivity)) {
+                Prefs.setLearning(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
+        })
 
-        col.addView(heading("ライセンス"))
-        col.addView(button("使っているデータのライセンス") { showLicenses() })
+        // ---- キーの操作 ----
+        col.addView(sectionTitle("キーの操作"))
+        col.addView(card {
+            addView(switchRow("ポップアップを表示", "押した文字をキーの上に大きく表示", Prefs.showPopup(this@SettingsActivity)) {
+                Prefs.setShowPopup(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("長押しでポップアップ", "少し押し続けたときだけ表示", Prefs.longPressPopup(this@SettingsActivity)) {
+                Prefs.setLongPressPopup(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("フリックを表示", "フリック中に上下左右の文字を十字に表示", Prefs.showFlick(this@SettingsActivity)) {
+                Prefs.setShowFlick(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(sliderRow("フリック判定幅", "これ以上指を動かしたらフリック", 4, 60, Prefs.flickThresholdDp(this@SettingsActivity)) {
+                Prefs.setFlickThresholdDp(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(sliderRow("ケータイ確定する間隔（ミリ秒）", "同じキーをこれ以上あけて押すと次の文字", 100, 2000, Prefs.toggleTimeoutMs(this@SettingsActivity)) {
+                Prefs.setToggleTimeoutMs(this@SettingsActivity, it)
+            })
+        })
+
+        // ---- 大きさ・配置（たて・よこ別々） ----
+        col.addView(sectionTitle("大きさ・配置"))
+        col.addView(card {
+            addView(orientationTabs())
+            orientationArea = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
+            addView(orientationArea)
+            buildOrientationArea()
+        })
+
+        // ---- 辞書 ----
+        col.addView(sectionTitle("辞書"))
+        col.addView(card {
+            addView(linkRow("辞書を開く", "単語と顔文字の一覧。追加・編集・非表示・取り込み") {
+                startActivity(Intent(this@SettingsActivity, DictionaryActivity::class.java))
+            })
+        })
+
+        // ---- アプリ ----
+        col.addView(sectionTitle("アプリ"))
+        col.addView(card { addUpdateRows(this) })
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
+            setBackgroundColor(BG)
             addView(col, MATCH_PARENT, WRAP_CONTENT)
         })
 
@@ -115,175 +173,119 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        installPermissionButton.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+        installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+        updateReady()
     }
 
-    // ---- キーボードの設定（Simeji と同じ並び） ----
+    /** このキーボードが有効か・選ばれているかを表示する。 */
+    private fun updateReady() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        val enabled = imm?.enabledInputMethodList?.any { it.packageName == packageName } == true
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
+        val selected = current.startsWith("$packageName/")
+        readyText.text = when {
+            enabled && selected -> "✓ このキーボードを使っています"
+            enabled -> "有効になっています。「使うキーボードを選ぶ」で切り替えてください"
+            else -> "まだ有効になっていません。「キーボードを有効にする」でオンにしてください"
+        }
+        readyText.setTextColor(if (enabled && selected) ACCENT else Theme.text)
+    }
+
+    private fun confirmResetLearning() {
+        AlertDialog.Builder(this)
+            .setTitle("学習をリセット")
+            .setMessage("日本語の変換で覚えた内容（${Engine.history.size} 件）、英語で覚えた単語、顔文字を使った回数を消します。お気に入りと、辞書に登録した単語は消えません。")
+            .setNegativeButton("やめる", null)
+            .setPositiveButton("リセット") { _, _ ->
+                Engine.resetHistory()
+                Toast.makeText(this, "学習をリセットしました", Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    // ---- 大きさ・配置 ----
 
     private var landscapeTab = false
     private lateinit var orientationArea: LinearLayout
 
-    private fun addKeyboardSection(col: LinearLayout) {
-        // たて／よこ の切り替え
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val port = Button(this)
-        val land = Button(this)
+    private fun orientationTabs(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(pad, pad, pad, pad / 2)
+        }
+        val port = segment("たて")
+        val land = segment("よこ")
         fun mark() {
-            port.text = (if (!landscapeTab) "● " else "") + "たて"
-            land.text = (if (landscapeTab) "● " else "") + "よこ"
+            listOf(port to !landscapeTab, land to landscapeTab).forEach { (v, on) ->
+                v.background = rounded(if (on) ACCENT else Color.rgb(0xEE, 0xEC, 0xF5), 18 * dp)
+                v.setTextColor(if (on) Color.WHITE else Theme.text)
+            }
         }
         port.setOnClickListener { landscapeTab = false; mark(); buildOrientationArea() }
         land.setOnClickListener { landscapeTab = true; mark(); buildOrientationArea() }
         mark()
-        tabs.addView(port, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        tabs.addView(land, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        col.addView(tabs)
+        box.addView(port, LinearLayout.LayoutParams(0, (36 * dp).toInt(), 1f).apply { marginEnd = (4 * dp).toInt() })
+        box.addView(land, LinearLayout.LayoutParams(0, (36 * dp).toInt(), 1f).apply { marginStart = (4 * dp).toInt() })
+        return box
+    }
 
-        // フリックの詳細設定（たてよこ共通。開閉できる）
-        val detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val toggleHeader = TextView(this).apply {
-            text = "フリックの詳細設定　∨"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            val p = (12 * dp).toInt()
-            setPadding(0, p, 0, p)
-            setOnClickListener {
-                val open = detail.visibility != View.VISIBLE
-                detail.visibility = if (open) View.VISIBLE else View.GONE
-                text = "フリックの詳細設定　" + if (open) "∧" else "∨"
-            }
-        }
-        col.addView(toggleHeader)
-        detail.addView(switchRow("ケータイ入力を併用", Prefs.inputMode(this) != InputMode.FLICK) {
-            Prefs.setInputMode(this, if (it) InputMode.FLICK_TOGGLE else InputMode.FLICK)
-        })
-        detail.addView(switchRow("ポップアップを表示", Prefs.showPopup(this)) { Prefs.setShowPopup(this, it) })
-        detail.addView(switchRow("長押しでポップアップ", Prefs.longPressPopup(this)) { Prefs.setLongPressPopup(this, it) })
-        detail.addView(switchRow("フリックを表示", Prefs.showFlick(this)) { Prefs.setShowFlick(this, it) })
-        detail.addView(sliderRow("フリック判定幅", 4, 60, Prefs.flickThresholdDp(this)) { Prefs.setFlickThresholdDp(this, it) })
-        detail.addView(sliderRow("ケータイ確定する間隔（ミリ秒）", 100, 2000, Prefs.toggleTimeoutMs(this)) { Prefs.setToggleTimeoutMs(this, it) })
-        col.addView(detail)
-
-        // たて・よこ別々の設定
-        orientationArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(orientationArea)
-        buildOrientationArea()
+    private fun segment(label: String) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     }
 
     private fun buildOrientationArea() {
         val area = orientationArea
         area.removeAllViews()
         val land = landscapeTab
-        area.addView(sliderRow("高さ調整（${if (land) "よこ" else "たて"}）", 50, 150, Prefs.heightPercent(this, land)) {
+        area.addView(sliderRow("高さ調整", "100 が標準", 50, 150, Prefs.heightPercent(this, land)) {
             Prefs.setHeightPercent(this, land, it)
         })
+        area.addView(divider())
         if (!land) {
-            area.addView(body("片手入力"))
-            area.addView(radioGroup(
+            area.addView(choiceRow(
+                "片手入力",
                 listOf(OneHand.FULL to "全幅", OneHand.LEFT to "左寄", OneHand.RIGHT to "右寄"),
-                Prefs.oneHand(this), horizontal = true,
+                { Prefs.oneHand(this) },
             ) { Prefs.setOneHand(this, it) })
         } else {
-            area.addView(body("横向きの配置"))
-            area.addView(radioGroup(
+            area.addView(choiceRow(
+                "横向きの配置",
                 listOf(
                     LandscapeLayout.SPLIT_RIGHT to "分割・右手用",
                     LandscapeLayout.SPLIT_LEFT to "分割・左手用",
                     LandscapeLayout.CENTER to "まとめて中央",
                 ),
-                Prefs.landscapeLayout(this),
+                { Prefs.landscapeLayout(this) },
             ) { Prefs.setLandscapeLayout(this, it) })
         }
     }
 
-    private fun switchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
-        text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        isChecked = checked
-        val p = (10 * dp).toInt()
-        setPadding(0, p, 0, p)
-        setOnCheckedChangeListener { _, on -> onChange(on) }
-    }
-
-    private fun sliderRow(label: String, min: Int, max: Int, value: Int, onChange: (Int) -> Unit): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, (8 * dp).toInt(), 0, (4 * dp).toInt())
-        }
-        box.addView(body(label))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-        val valueText = TextView(this).apply {
-            text = value.toString()
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            minWidth = (48 * dp).toInt()
-            gravity = android.view.Gravity.END
-        }
-        val bar = android.widget.SeekBar(this).apply {
-            this.max = max - min
-            progress = (value - min).coerceIn(0, max - min)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
-                    valueText.text = (p + min).toString()
-                    if (fromUser) onChange(p + min)
-                }
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) = Unit
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) = Unit
-            })
-        }
-        row.addView(bar, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        row.addView(valueText)
-        box.addView(row)
-        return box
-    }
-
-    // ---- 言語設定（Simeji と同じ並び） ----
-
-    private fun addLanguageSection(col: LinearLayout) {
-        col.addView(body("追加済み"))
-        col.addView(languageRow("日本語", "フリック"))
-        col.addView(languageRow("英語", "QWERTYキーボード"))
-        col.addView(switchRow("英語の予測変換", Prefs.englishPrediction(this)) { Prefs.setEnglishPrediction(this, it) })
-        col.addView(body("キーボードのデフォルト言語"))
-        col.addView(radioGroup(
-            listOf(false to "日本語", true to "英語"),
-            Prefs.defaultEnglish(this), horizontal = true,
-        ) { Prefs.setDefaultEnglish(this, it) })
-    }
-
-    private fun languageRow(name: String, layout: String) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        val p = (10 * dp).toInt()
-        setPadding(0, p, 0, p)
-        addView(TextView(this@SettingsActivity).apply {
-            text = name
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(TextView(this@SettingsActivity).apply {
-            text = layout
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-        })
-    }
-
     // ---- アプリの更新 ----
 
-    private fun addUpdateSection(col: LinearLayout) {
-        col.addView(heading("アプリの更新"))
-        col.addView(body("今の版：${updater.currentVersionName}"))
-        updateStatus = body("")
-        col.addView(updateStatus)
-        updateButton = button("更新を確認") { onUpdateButton() }
-        col.addView(updateButton)
-        installPermissionButton = button("このアプリからのインストールを許可する") {
+    private fun addUpdateRows(box: LinearLayout) {
+        box.addView(valueRow("今の版", updater.currentVersionName))
+        box.addView(divider())
+        updateStatus = rowText("", 14f).apply { setPadding(pad, pad / 2, pad, 0) }
+        box.addView(updateStatus)
+        updateButton = Button(this).apply {
+            text = "更新を確認"
+            setOnClickListener { onUpdateButton() }
+        }
+        box.addView(updateButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
+        installPermissionRow = linkRow("このアプリからのインストールを許可する", "自動更新に必要です") {
             startActivity(updater.installPermissionIntent())
         }
-        col.addView(installPermissionButton)
-        col.addView(Switch(this).apply {
-            text = "Wi-Fi のとき自動で更新する"
-            isChecked = Prefs.autoUpdate(this@SettingsActivity)
-            setOnCheckedChangeListener { _, on -> Prefs.setAutoUpdate(this@SettingsActivity, on) }
-            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+        box.addView(installPermissionRow)
+        box.addView(divider())
+        box.addView(switchRow("Wi-Fi のとき自動で更新", "GitHub にだけ接続します。入力した内容は送りません", Prefs.autoUpdate(this)) {
+            Prefs.setAutoUpdate(this, it)
         })
-        col.addView(button("変更履歴") { showHistory() })
-        col.addView(body("更新の確認では GitHub にだけ接続します。キーボードで入力した内容は送信しません。"))
+        box.addView(divider())
+        box.addView(linkRow("変更履歴") { showHistory() })
+        box.addView(divider())
+        box.addView(linkRow("使っているデータのライセンス") { showLicenses() })
     }
 
     private fun onUpdateButton() {
@@ -386,33 +388,123 @@ class SettingsActivity : Activity() {
 
     // ---- 部品 ----
 
-    private fun heading(s: String) = TextView(this).apply {
-        text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-        setPadding(0, (20 * dp).toInt(), 0, (8 * dp).toInt())
+    private val pad get() = (16 * dp).toInt()
+
+    private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
     }
 
-    private fun body(s: String) = TextView(this).apply {
+    private fun sectionTitle(s: String) = TextView(this).apply {
         text = s
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextColor(ACCENT)
+        setPadding((8 * dp).toInt(), (20 * dp).toInt(), 0, (6 * dp).toInt())
     }
 
-    private fun button(s: String, onClick: () -> Unit) = Button(this).apply {
-        text = s
-        setOnClickListener { onClick() }
+    /** 白い角丸のカード。 */
+    private fun card(build: LinearLayout.() -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.WHITE, 14 * dp)
+        build()
     }
 
-    private fun <T> radioGroup(options: List<Pair<T, String>>, current: T, horizontal: Boolean = false, onChange: (T) -> Unit) =
-        RadioGroup(this).apply {
-            orientation = if (horizontal) RadioGroup.HORIZONTAL else RadioGroup.VERTICAL
-            for ((value, label) in options) {
-                val rb = RadioButton(this@SettingsActivity).apply {
-                    text = label
-                    id = View.generateViewId()
-                    setOnCheckedChangeListener { _, checked -> if (checked) onChange(value) }
-                }
-                addView(rb)
-                if (value == current) rb.isChecked = true
-            }
+    private fun divider() = View(this).apply {
+        setBackgroundColor(Color.rgb(0xEC, 0xEA, 0xF0))
+        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { marginStart = pad }
+    }
+
+    private fun rowText(s: String, sp: Float, color: Int = Theme.text) = TextView(this).apply {
+        text = s
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextColor(color)
+    }
+
+    /** 項目名（＋説明）を左、部品を右に置いた1行。 */
+    private fun row(title: String, sub: String?, right: View?, onClick: (() -> Unit)? = null) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(pad, (12 * dp).toInt(), pad, (12 * dp).toInt())
+        minimumHeight = (52 * dp).toInt()
+        val texts = LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(rowText(title, 16f))
+        if (!sub.isNullOrBlank()) texts.addView(rowText(sub, 12f, Theme.subText))
+        addView(texts, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        right?.let { addView(it) }
+        if (onClick != null) {
+            isClickable = true
+            val tv = TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            setOnClickListener { onClick() }
         }
+    }
+
+    private fun chevron() = rowText("›", 22f, Theme.subText).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
+
+    private fun linkRow(title: String, sub: String? = null, onClick: () -> Unit) = row(title, sub, chevron(), onClick)
+
+    private fun valueRow(title: String, value: String) = row(title, null, rowText(value, 15f, Theme.subText))
+
+    /** 今の値を右に出し、タップで選ぶ1行（Simeji の「日本語　フリック ›」と同じ形）。 */
+    private fun <T> choiceRow(title: String, options: List<Pair<T, String>>, current: () -> T, sub: String? = null, onChange: (T) -> Unit): View {
+        val value = rowText("", 15f, Theme.subText)
+        fun show() {
+            value.text = options.firstOrNull { it.first == current() }?.second.orEmpty()
+        }
+        show()
+        val right = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(value)
+            addView(chevron())
+        }
+        return row(title, sub, right) {
+            val idx = options.indexOfFirst { it.first == current() }
+            AlertDialog.Builder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), idx) { d, which ->
+                    onChange(options[which].first)
+                    show()
+                    d.dismiss()
+                }
+                .setNegativeButton("キャンセル", null)
+                .show()
+        }
+    }
+
+    private fun switchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit): View {
+        val sw = Switch(this).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, on -> onChange(on) }
+        }
+        return row(title, sub, sw) { sw.toggle() }
+    }
+
+    private fun sliderRow(title: String, sub: String?, min: Int, max: Int, value: Int, onChange: (Int) -> Unit): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, (8 * dp).toInt())
+        }
+        val valueText = rowText(value.toString(), 15f, Theme.subText)
+        box.addView(row(title, sub, valueText))
+        box.addView(SeekBar(this).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, max - min)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    valueText.text = (p + min).toString()
+                    if (fromUser) onChange(p + min)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad / 2, 0, pad / 2, 0) })
+        return box
+    }
+
+    companion object {
+        private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
+        private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
+    }
 }

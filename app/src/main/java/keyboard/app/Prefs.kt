@@ -81,9 +81,9 @@ object Prefs {
     fun defaultEnglish(context: Context) = sp(context).getBoolean("default_english", false)
     fun setDefaultEnglish(context: Context, on: Boolean) = sp(context).edit().putBoolean("default_english", on).apply()
 
-    /** 英語の予測変換。 */
-    fun englishPrediction(context: Context) = sp(context).getBoolean("english_prediction", true)
-    fun setEnglishPrediction(context: Context, on: Boolean) = sp(context).edit().putBoolean("english_prediction", on).apply()
+    /** 予測変換（日本語・英語）。 */
+    fun prediction(context: Context) = sp(context).getBoolean("prediction", sp(context).getBoolean("english_prediction", true))
+    fun setPrediction(context: Context, on: Boolean) = sp(context).edit().putBoolean("prediction", on).apply()
 
     // ---- たて・よこ別々 ----
 

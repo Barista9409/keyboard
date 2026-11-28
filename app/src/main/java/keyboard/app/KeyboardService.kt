@@ -143,6 +143,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         inputMode = Prefs.inputMode(this)
         val learning = Prefs.learning(this)
         Engine.engine.learningEnabled = learning
+        Engine.engine.predictionEnabled = Prefs.prediction(this)
         Engine.english.learningEnabled = learning
         composer.toggleTimeoutMs = Prefs.toggleTimeoutMs(this).toLong()
         keyboardView?.let {
@@ -229,7 +230,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val c = spec.charFor(direction)
         val text = if (spec.letter && direction == Flick.CENTER) shift.apply(c) else c
         if (spec.letter) shift.afterInput()
-        if (mode == Mode.ALPHA && Prefs.englishPrediction(this) && !isPassword && EnglishEngine.isWordChar(text)) {
+        if (mode == Mode.ALPHA && Prefs.prediction(this) && !isPassword && EnglishEngine.isWordChar(text)) {
             en.append(text)
             englishChanged()
             return

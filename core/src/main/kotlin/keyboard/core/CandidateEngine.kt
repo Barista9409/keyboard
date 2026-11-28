@@ -56,6 +56,9 @@ class CandidateEngine(
     /** 変換学習。オフのときは覚えず、覚えた内容も使わない。 */
     var learningEnabled = true
 
+    /** 予測変換（読みの続きを予測した候補）。オフのときは出さない。 */
+    var predictionEnabled = true
+
     private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history.takeIf { learningEnabled })
 
     private val converter: Converter?
@@ -99,9 +102,11 @@ class CandidateEngine(
         }
 
         // 4. 予測（覚えた語を先に）
-        if (learningEnabled) for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
-        val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
-        predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
+        if (learningEnabled && predictionEnabled) for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
+        if (predictionEnabled) {
+            val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
+            predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
+        }
 
         // 5. ユーザー辞書（通常）
         userLexicon.lookup(input).forEach { add(Candidate(it.surface, n, Candidate.Kind.USER, listOf(it))) }
