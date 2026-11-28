@@ -44,6 +44,14 @@ class ConversionTest {
     }
 
     @Test
+    fun symbolsByReading() {
+        val e = CandidateEngine(userDictionary = UserDictionary())
+        e.loadSymbols("# x\n、\t、 てん\n・\tなかぐろ 、\n「」\tかっこ\n（）\tかっこ\n")
+        assertEquals(listOf("、", "・"), e.candidates("、").filter { it.kind == Candidate.Kind.SYMBOL || it.surface == "、" }.map { it.surface }.distinct())
+        assertTrue(e.candidates("かっこ").map { it.surface }.containsAll(listOf("「」", "（）")))
+    }
+
+    @Test
     fun learningOffNeitherLearnsNorUsesHistory() {
         val h = UserHistory().apply { record(w("きょう", "京", 300)) }
         val e = CandidateEngine(history = h, userDictionary = UserDictionary())

@@ -27,6 +27,7 @@ object Engine {
     private const val USER_FILE = "user_dict.tsv"
     private const val HISTORY_FILE = "history.tsv"
     private const val EN_ASSET = "en_words.tsv"
+    private const val SYMBOL_ASSET = "symbol.tsv"
     private const val EN_HISTORY_FILE = "en_history.tsv"
 
     val engine = CandidateEngine()
@@ -98,11 +99,18 @@ object Engine {
         } catch (e: Exception) {
             CrashLog.note(app, "ユーザー辞書を読めません", e)
         }
+        val symbolTsv = try {
+            app.assets.open(SYMBOL_ASSET).use { it.readBytes().toString(Charsets.UTF_8) }
+        } catch (e: Exception) {
+            CrashLog.note(app, "記号の辞書を読めません", e)
+            null
+        }
         d.kaomojiFor("") // 索引を裏で作っておく
         d.kaomojiCategories
         main.post {
             engine.userDictionary = d
             engine.refreshUserLexicon()
+            symbolTsv?.let { engine.loadSymbols(it) }
             userDictionaryReady = true
             readyListeners.toList().forEach { it() }
             readyListeners.clear()

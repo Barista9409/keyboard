@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Keyboard</string>
     <string name="ime_name">Keyboard</string>
-    <string name="subtype_ja">日本語</string>
+    <string name="subtype_ja">日本語・英語</string>
 </resources>

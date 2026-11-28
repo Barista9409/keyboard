@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // 新しい版を出すときは、この2つを上げて release-notes.txt を書き、main に push する
-        versionCode = 10
-        versionName = "0.2.2"
+        versionCode = 11
+        versionName = "0.2.3"
 
         // アプリ内更新で見に行く GitHub リポジトリ（最新リリースの Keyboard.json を読む）
         buildConfigField("String", "UPDATE_REPO", "\"Barista9409/keyboard\"")

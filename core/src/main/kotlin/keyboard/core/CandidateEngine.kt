@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -26,6 +26,21 @@ class CandidateEngine(
     var userDictionary: UserDictionary = UserDictionary(),
 ) {
     private var userLexicon: Lexicon = userDictionary.normalLexicon()
+
+    /** 記号の変換（読み → 記号）。「、」→ 、，・、「かっこ」→ （）「」… */
+    var symbols: Map<String, List<String>> = emptyMap()
+
+    /** data/dictionary/symbol.tsv（記号<TAB>読み）を読む。 */
+    fun loadSymbols(tsv: String) {
+        val m = LinkedHashMap<String, MutableList<String>>()
+        for (line in tsv.lineSequence()) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val c = line.split('\t')
+            if (c.size < 2) continue
+            for (r in c[1].split(' ').filter { it.isNotEmpty() }) m.getOrPut(r) { ArrayList() }.add(c[0])
+        }
+        symbols = m
+    }
 
     /** ユーザー辞書を変えたら呼ぶ。 */
     fun userDictionaryChanged() {
@@ -70,13 +85,15 @@ class CandidateEngine(
 
         // 顔文字（よく使う順に少しだけ前に出す。候補バーをスクロールしなくても見えるように）
         val kaomoji = userDictionary.kaomojiFor(input)
+        val syms = symbols[input].orEmpty()
         val front = out.size.coerceAtMost(KAOMOJI_AFTER)
-        if (kaomoji.isNotEmpty()) {
-            // すでに並んだ候補のうち前の KAOMOJI_AFTER 個の後ろに差し込む
+        if (kaomoji.isNotEmpty() || syms.isNotEmpty()) {
+            // すでに並んだ候補のうち前の KAOMOJI_AFTER 個の後ろに、記号（「、」→ ・，、「かっこ」→ 「」（）…）と顔文字を差し込む
             val head = out.values.take(front)
             val tail = out.values.drop(front)
             out.clear()
             head.forEach { add(it) }
+            syms.forEach { add(Candidate(it, n, Candidate.Kind.SYMBOL)) }
             kaomoji.take(KAOMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
             tail.forEach { add(it) }
         }

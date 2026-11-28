@@ -421,7 +421,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             return
         }
         val input = composer.text
-        ic.commitText(c.surface, 1)
+        if (c.kind == Candidate.Kind.SYMBOL && c.surface.length == 2 && c.surface[0] in OPEN_BRACKETS) {
+            // 括弧の組は、カーソルを内側に置く（「|」）
+            ic.commitText(c.surface.substring(0, 1), 1)
+            ic.commitText(c.surface.substring(1), 0)
+        } else {
+            ic.commitText(c.surface, 1)
+        }
         if (!isPassword) {
             engine.learn(input, c)
             Engine.saveSoon()
@@ -548,6 +554,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         @Volatile
         var isShown = false
             private set
+
+        /** 括弧の組の始まり（この字で始まる2文字の記号は、カーソルを内側に置く）。 */
+        private const val OPEN_BRACKETS = "（〔［〘〚｛〈《«‹「『【‘“〝([{<"
 
         /** 候補バーの高さ（キー1段の高さに対する割合）。 */
         private const val CANDIDATE_BAR_RATIO = 0.75f
