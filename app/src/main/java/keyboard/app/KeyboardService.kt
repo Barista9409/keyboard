@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -48,6 +49,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private var composingStart = -1
 
     private val engine get() = Engine.engine
+
+    /** キーボードの下とナビゲーションバーの間の余白（誤タップ対策）。 */
+    private val bottomGap get() = (4 * resources.displayMetrics.density).toInt()
 
     override fun onCreate() {
         super.onCreate()
@@ -99,6 +103,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             addView(kv, LinearLayout.LayoutParams(match, wrap))
             addView(symbols, LinearLayout.LayoutParams(match, wrap))
             addView(kaomoji, LinearLayout.LayoutParams(match, wrap))
+            // Android 15 では画面の下のナビゲーションバー（∨・横線の帯）の裏まで広がるので、その分だけ上にずらす
+            setOnApplyWindowInsetsListener { v, insets ->
+                val types = WindowInsets.Type.navigationBars() or WindowInsets.Type.tappableElement() or WindowInsets.Type.displayCutout()
+                val i = insets.getInsets(types)
+                v.setPadding(i.left, 0, i.right, i.bottom + bottomGap)
+                insets
+            }
         }
     }
 
