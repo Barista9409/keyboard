@@ -64,6 +64,10 @@ class DictionaryActivity : Activity() {
             setPadding(p, p, p, 0)
         }
 
+        // いちばん上に「〈 辞書」。タップで設定のメニューに戻る
+        actionBar?.hide()
+        col.addView(SettingsActivity.backHeader(this, "辞書"))
+
         // グループのタブ
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         normalTab = Button(this).apply { text = DictGroup.NORMAL.label; setOnClickListener { selectGroup(DictGroup.NORMAL) } }

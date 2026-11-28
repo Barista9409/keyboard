@@ -54,6 +54,11 @@ class SettingsActivity : Activity() {
             val p = (12 * dp).toInt()
             setPadding(p, p, p, (32 * dp).toInt())
         }
+        // メニューから開いた画面：いちばん上に「〈 項目名」。タップでメニューに戻る
+        section?.let {
+            actionBar?.hide()
+            root.addView(backHeader(this, it.label))
+        }
         when (section) {
             null -> Unit // メニューは onResume で作る（戻ってきたとき、今の設定の説明を新しくするため）
             Section.READY -> buildReady(root)
@@ -687,6 +692,21 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        /** 「〈 項目名」の見出し。タップで画面を閉じて前（メニュー）に戻る。 */
+        fun backHeader(activity: Activity, label: String): TextView = TextView(activity).apply {
+            val dp = activity.resources.displayMetrics.density
+            text = "〈  $label"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextColor(UiColors.text)
+            setPadding((8 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
+            isClickable = true
+            val tv = TypedValue()
+            activity.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            contentDescription = "戻る"
+            setOnClickListener { activity.finish() }
+        }
+
         private const val EXTRA_SECTION = "section"
         private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
         private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
