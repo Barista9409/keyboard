@@ -220,7 +220,9 @@ def load_netromdk(d):
 def simeji_tags():
     """Simeji のタグの順番（パネルのタブの順）。"""
     order = [t for t in READ if t not in SKIP_TAGS]
-    return order + ["その他"]
+    # よく使う気持ちの顔文字を前に（Instagram・特殊アルファベットは後ろへ）
+    tail = ["Instagram", "特殊アルファベット"]
+    return [t for t in order if t not in tail] + tail + ["その他"]
 
 
 def load_simeji(d):
