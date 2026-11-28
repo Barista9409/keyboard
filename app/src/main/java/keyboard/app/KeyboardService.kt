@@ -197,6 +197,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             it.showFlick = Prefs.showFlick(this)
             it.flickThreshold = Prefs.flickThresholdDp(this) * resources.displayMetrics.density
             it.textScale = Prefs.keyTextPercent(this) / 100f
+            it.vibrate = Prefs.keyVibrate(this)
+            it.sound = Prefs.keySound(this)
         }
         refresh()
     }

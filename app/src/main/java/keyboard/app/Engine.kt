@@ -194,6 +194,42 @@ object Engine {
     }
 
     /** 学習をリセット：日本語の変換・英語の予測で覚えた内容と、顔文字を使った回数を消す（お気に入り・登録した単語は残す）。 */
+    /** バックアップ（設定・辞書・学習）を1つの JSON にする。 */
+    fun exportBackup(context: Context): String {
+        val o = org.json.JSONObject()
+            .put("app", "mojimoji")
+            .put("version", 1)
+            .put("createdAt", System.currentTimeMillis())
+            .put("settings", Prefs.exportAll(context))
+            .put("history", history.serialize())
+            .put("englishHistory", english.serializeLearned())
+        if (userDictionaryReady) o.put("userDictionary", dictionary.serialize())
+        return o.toString(1)
+    }
+
+    /** バックアップから戻す。戻せた項目の説明を返す。 */
+    fun importBackup(context: Context, text: String): String {
+        val o = org.json.JSONObject(text)
+        require(o.optString("app") == "mojimoji") { "もじもじのバックアップではありません" }
+        val done = mutableListOf<String>()
+        o.optJSONObject("settings")?.let { Prefs.importAll(context, it); done += "設定" }
+        if (o.has("userDictionary") && userDictionaryReady) {
+            dictionary.loadUserData(o.getString("userDictionary"))
+            engine.userDictionaryChanged()
+            done += "辞書"
+        }
+        if (o.has("history")) {
+            history.load(o.getString("history"))
+            done += "変換の学習"
+        }
+        if (o.has("englishHistory")) {
+            english.loadLearned(o.getString("englishHistory"))
+            done += "英語の学習"
+        }
+        saveNow()
+        return done.joinToString("・")
+    }
+
     fun resetHistory() {
         history.clear()
         english.clearLearned()

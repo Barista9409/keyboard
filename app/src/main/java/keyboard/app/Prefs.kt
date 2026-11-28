@@ -10,6 +10,39 @@ object Prefs {
 
     private fun sp(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    /** バックアップ用：設定を全部 JSON にする（型も一緒に）。 */
+    fun exportAll(context: Context): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        for ((k, v) in sp(context).all) {
+            val t = when (v) {
+                is Boolean -> "b"
+                is Int -> "i"
+                is Long -> "l"
+                is Float -> "f"
+                is String -> "s"
+                else -> continue
+            }
+            o.put(k, org.json.JSONObject().put("t", t).put("v", v))
+        }
+        return o
+    }
+
+    /** バックアップから設定を戻す。 */
+    fun importAll(context: Context, o: org.json.JSONObject) {
+        val e = sp(context).edit()
+        for (k in o.keys()) {
+            val item = o.optJSONObject(k) ?: continue
+            when (item.optString("t")) {
+                "b" -> e.putBoolean(k, item.optBoolean("v"))
+                "i" -> e.putInt(k, item.optInt("v"))
+                "l" -> e.putLong(k, item.optLong("v"))
+                "f" -> e.putFloat(k, item.optDouble("v").toFloat())
+                "s" -> e.putString(k, item.optString("v"))
+            }
+        }
+        e.apply()
+    }
+
     /** 設定が変わったら知らせてもらう（listener は呼び出し側で持っておくこと。弱い参照で保持されるため）。 */
     fun listen(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
         sp(context).registerOnSharedPreferenceChangeListener(listener)
@@ -88,6 +121,12 @@ object Prefs {
     /** コピーした認証コードを候補バーに出す。 */
     fun otpFromClipboard(context: Context) = sp(context).getBoolean("otp_clipboard", true)
     fun setOtpFromClipboard(context: Context, on: Boolean) = sp(context).edit().putBoolean("otp_clipboard", on).apply()
+
+    /** キーを押したときのバイブ（既定：オン）・タップ音（既定：オフ）。 */
+    fun keyVibrate(context: Context) = sp(context).getBoolean("key_vibrate", true)
+    fun setKeyVibrate(context: Context, on: Boolean) = sp(context).edit().putBoolean("key_vibrate", on).apply()
+    fun keySound(context: Context) = sp(context).getBoolean("key_sound", false)
+    fun setKeySound(context: Context, on: Boolean) = sp(context).edit().putBoolean("key_sound", on).apply()
 
     // ---- 見た目 ----
 

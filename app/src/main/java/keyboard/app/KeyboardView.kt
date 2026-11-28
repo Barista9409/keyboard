@@ -90,6 +90,28 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     var inputMode: InputMode = InputMode.FLICK
 
+    /** キーを押したときのバイブ。 */
+    var vibrate = true
+
+    /** キーを押したときのタップ音。 */
+    var sound = false
+
+    private val audio by lazy { context.getSystemService(android.media.AudioManager::class.java) }
+
+    /** 押したときのバイブと音。 */
+    private fun feedback(key: Key) {
+        if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+        if (sound) {
+            val fx = when ((key.spec as? KeySpec.Func)?.action) {
+                Action.BACKSPACE -> android.media.AudioManager.FX_KEYPRESS_DELETE
+                Action.SPACE, Action.SPACE_CONVERT -> android.media.AudioManager.FX_KEYPRESS_SPACEBAR
+                Action.ENTER -> android.media.AudioManager.FX_KEYPRESS_RETURN
+                else -> android.media.AudioManager.FX_KEYPRESS_STANDARD
+            }
+            audio?.playSoundEffect(fx, -1f)
+        }
+    }
+
     /** ポップアップ（押した文字を大きく表示）。 */
     var showPopup = true
 
@@ -441,7 +463,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun startPress(p: Press) {
         press = p
-        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        feedback(p.key)
         when (val spec = p.key.spec) {
             is KeySpec.Kana, is KeySpec.Text -> {
                 if (longPressPopup) handler.postDelayed(armPopup, POPUP_DELAY_MS) else showGuide(p, Flick.CENTER)

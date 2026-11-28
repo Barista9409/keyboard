@@ -87,6 +87,36 @@ class SettingsActivity : Activity() {
         }
     }
 
+    @Deprecated("Activity の古い API だが、追加のライブラリなしで使えるのでこれを使う")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQUEST_EXPORT -> runCatching {
+                contentResolver.openOutputStream(uri)?.use { it.write(Engine.exportBackup(this).toByteArray()) }
+            }.onSuccess { Toast.makeText(this, "バックアップを書き出しました", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(this, "書き出せません: ${it.message}", Toast.LENGTH_LONG).show() }
+            REQUEST_IMPORT -> {
+                val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()
+                if (text == null) {
+                    Toast.makeText(this, "ファイルを読めません", Toast.LENGTH_LONG).show()
+                    return
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("バックアップから戻す")
+                    .setMessage("今の設定・辞書・学習が、バックアップの内容に入れ替わります。よろしいですか？")
+                    .setNegativeButton("やめる", null)
+                    .setPositiveButton("戻す") { _, _ ->
+                        runCatching { Engine.importBackup(this, text) }
+                            .onSuccess { Toast.makeText(this, "戻しました（$it）", Toast.LENGTH_LONG).show(); recreate() }
+                            .onFailure { Toast.makeText(this, "戻せません: ${it.message}", Toast.LENGTH_LONG).show() }
+                    }
+                    .show()
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         updater.addListener(onUpdateState)
@@ -248,6 +278,14 @@ class SettingsActivity : Activity() {
 
     private fun buildKeys(col: LinearLayout) {
         col.addView(card {
+            addView(switchRow("バイブ", "キーを押したときに短く振動する", Prefs.keyVibrate(this@SettingsActivity)) {
+                Prefs.setKeyVibrate(this@SettingsActivity, it)
+            })
+            addView(divider())
+            addView(switchRow("タップ音", "キーを押したときに音を鳴らす（端末の音量に合わせる）", Prefs.keySound(this@SettingsActivity)) {
+                Prefs.setKeySound(this@SettingsActivity, it)
+            })
+            addView(divider())
             addView(switchRow("ポップアップを表示", "いま入力される文字を色付きで強調（フリック表示がオフならキーの上に大きく）", Prefs.showPopup(this@SettingsActivity)) {
                 Prefs.setShowPopup(this@SettingsActivity, it)
             })
@@ -410,7 +448,7 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow(Section.LOOK.label, "${Prefs.theme(c).label}・文字の大きさ ${Prefs.keyTextPercent(c)}%") { open(Section.LOOK) })
             addView(divider())
-            addView(linkRow(Section.KEYS.label, "ポップアップ${onOff(Prefs.showPopup(c))}・フリック表示${onOff(Prefs.showFlick(c))}") { open(Section.KEYS) })
+            addView(linkRow(Section.KEYS.label, "バイブ${onOff(Prefs.keyVibrate(c))}・タップ音${onOff(Prefs.keySound(c))}・ポップアップ${onOff(Prefs.showPopup(c))}") { open(Section.KEYS) })
             addView(divider())
             addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
             addView(divider())
@@ -532,6 +570,22 @@ class SettingsActivity : Activity() {
         box.addView(divider())
         box.addView(switchRow("Wi-Fi のとき自動で更新", "GitHub にだけ接続します。入力した内容は送りません", Prefs.autoUpdate(this)) {
             Prefs.setAutoUpdate(this, it)
+        })
+        box.addView(divider())
+        box.addView(linkRow("バックアップを書き出す", "設定・辞書・学習を1つのファイルに保存（機種変更や入れ直しのときに）") {
+            val name = "mojimoji-backup-" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.JAPAN).format(java.util.Date()) + ".json"
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, name)
+            }, REQUEST_EXPORT)
+        })
+        box.addView(divider())
+        box.addView(linkRow("バックアップから戻す", "書き出したファイルを選ぶと、今の設定・辞書・学習と入れ替わる") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }, REQUEST_IMPORT)
         })
         box.addView(divider())
         box.addView(linkRow("変更履歴") { showHistory() })
@@ -793,6 +847,8 @@ class SettingsActivity : Activity() {
         }
 
         private const val EXTRA_SECTION = "section"
+        private const val REQUEST_EXPORT = 11
+        private const val REQUEST_IMPORT = 12
         private const val BITWARDEN = "com.x8bit.bitwarden"
         private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
         private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
