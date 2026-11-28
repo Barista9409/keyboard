@@ -16,7 +16,8 @@ data class Candidate(
 
 /**
  * 入力中の読みから候補を並べる。
- * 並び順：覚えた表記 → 文全体の変換 → 読みが同じ語 → 予測 → ユーザー辞書 → 顔文字 → 前の部分だけの変換 → ひらがな・カタカナ
+ * 並び順：覚えた表記 → 文全体の変換 → 読みが同じ語（ここまでの3つの後ろに よく使う顔文字を3つ）→ 予測 → ユーザー辞書
+ * → 顔文字の残り → 前の部分だけの変換 → ひらがな・カタカナ
  */
 class CandidateEngine(
     /** システム辞書（Mozc）。まだ読み込めていなければ null。 */
@@ -64,6 +65,19 @@ class CandidateEngine(
         val exact = lex.flatMap { it.lookup(input) }.sortedBy { it.cost }.distinctBy { it.surface }
         exact.take(3).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
 
+        // 顔文字（よく使う順に少しだけ前に出す。候補バーをスクロールしなくても見えるように）
+        val kaomoji = userDictionary.kaomojiFor(input)
+        val front = out.size.coerceAtMost(KAOMOJI_AFTER)
+        if (kaomoji.isNotEmpty()) {
+            // すでに並んだ候補のうち前の KAOMOJI_AFTER 個の後ろに差し込む
+            val head = out.values.take(front)
+            val tail = out.values.drop(front)
+            out.clear()
+            head.forEach { add(it) }
+            kaomoji.take(KAOMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
+            tail.forEach { add(it) }
+        }
+
         // 4. 予測（覚えた語を先に）
         for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
         val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
@@ -72,8 +86,8 @@ class CandidateEngine(
         // 5. ユーザー辞書（通常）
         userLexicon.lookup(input).forEach { add(Candidate(it.surface, n, Candidate.Kind.USER, listOf(it))) }
 
-        // 6. 顔文字
-        userDictionary.kaomojiFor(input).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
+        // 6. 顔文字の残り
+        kaomoji.forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
 
         // 読みが同じ語の残り
         exact.drop(3).take(30).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
@@ -120,6 +134,10 @@ class CandidateEngine(
 
     companion object {
         private const val PREDICT_LIMIT = 10
+
+        /** 顔文字を何個目の候補の後ろに出すか、そこに何個出すか。 */
+        private const val KAOMOJI_AFTER = 3
+        private const val KAOMOJI_FRONT = 3
         private const val SEGMENT_PER_LENGTH = 6
         private const val SEGMENT_LIMIT = 40
     }

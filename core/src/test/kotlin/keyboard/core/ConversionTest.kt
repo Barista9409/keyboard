@@ -112,6 +112,10 @@ class ConversionTest {
         val kanji = engine.candidates("かんじへんかん").first { it.surface == "漢字" && it.readingLength == 3 }
         engine.learn("かんじへんかん", kanji)
         assertEquals("漢字変換", engine.candidates("かんじへんかん").first().surface)
+        // 顔文字は前の方（4番目から）に出る
+        val ud = UserDictionary().apply { loadBuiltinKaomoji("(^^)\tわら\t笑\tx\n(≧▽≦)\tわら\t笑\tx\n") }
+        val e2 = CandidateEngine(system = dict, userDictionary = ud)
+        assertEquals(3, e2.candidates("わら").indexOfFirst { it.kind == Candidate.Kind.KAOMOJI })
         println("予測「あり」→ " + engine.candidates("あり").filter { it.kind == Candidate.Kind.PREDICTION }.take(5).joinToString(" ") { it.surface })
         println("${cases.size} 文: ${(System.nanoTime() - t0) / 1_000_000} ms")
     }
