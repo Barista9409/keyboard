@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import keyboard.core.BinaryDictionary
 import keyboard.core.CandidateEngine
+import keyboard.core.EnglishEngine
 import keyboard.core.UserDictionary
 import keyboard.core.UserHistory
 import java.io.File
@@ -25,8 +26,13 @@ object Engine {
     private const val KAOMOJI_ASSET = "kaomoji.tsv"
     private const val USER_FILE = "user_dict.tsv"
     private const val HISTORY_FILE = "history.tsv"
+    private const val EN_ASSET = "en_words.tsv"
+    private const val EN_HISTORY_FILE = "en_history.tsv"
 
     val engine = CandidateEngine()
+
+    /** 英字キーボードの予測変換。 */
+    val english = EnglishEngine()
     val dictionary: UserDictionary get() = engine.userDictionary
     val history: UserHistory get() = engine.history
 
@@ -52,6 +58,20 @@ object Engine {
         // 顔文字（何万件）とユーザー辞書は、キーボードの起動を待たせないよう裏で読む
         Thread({ loadUserDictionary() }, "user-dict-loader").start()
         Thread({ loadSystemDictionary() }, "dict-loader").start()
+        Thread({ loadEnglish() }, "en-loader").start()
+    }
+
+    private fun loadEnglish() {
+        try {
+            val words = app.assets.open(EN_ASSET).use { it.readBytes().toString(Charsets.UTF_8) }
+            val learned = readFile(EN_HISTORY_FILE)
+            main.post {
+                english.loadTsv(words)
+                learned?.let { english.loadLearned(it) }
+            }
+        } catch (e: Exception) {
+            CrashLog.note(app, "英単語の辞書を読めません", e)
+        }
     }
 
     /** ユーザー辞書（顔文字を含む）を読み込めたか。読み込む前は保存しない（登録した単語を消さないため）。 */
@@ -153,6 +173,7 @@ object Engine {
         try {
             if (userDictionaryReady) writeFile(USER_FILE, dictionary.serialize())
             writeFile(HISTORY_FILE, history.serialize())
+            writeFile(EN_HISTORY_FILE, english.serializeLearned())
         } catch (e: Exception) {
             Log.e(TAG, "保存できません", e)
         }
@@ -166,6 +187,7 @@ object Engine {
 
     fun resetHistory() {
         history.clear()
+        english.clearLearned()
         saveNow()
     }
 }

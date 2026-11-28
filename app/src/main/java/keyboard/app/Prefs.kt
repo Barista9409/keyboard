@@ -71,6 +71,16 @@ object Prefs {
     fun toggleTimeoutMs(context: Context) = sp(context).getInt("toggle_timeout", 480)
     fun setToggleTimeoutMs(context: Context, v: Int) = sp(context).edit().putInt("toggle_timeout", v).apply()
 
+    // ---- 言語設定 ----
+
+    /** キーボードを開いたときの言語（true なら英語）。 */
+    fun defaultEnglish(context: Context) = sp(context).getBoolean("default_english", false)
+    fun setDefaultEnglish(context: Context, on: Boolean) = sp(context).edit().putBoolean("default_english", on).apply()
+
+    /** 英語の予測変換。 */
+    fun englishPrediction(context: Context) = sp(context).getBoolean("english_prediction", true)
+    fun setEnglishPrediction(context: Context, on: Boolean) = sp(context).edit().putBoolean("english_prediction", on).apply()
+
     // ---- たて・よこ別々 ----
 
     /** 高さ（％。100 が標準）。 */

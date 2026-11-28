@@ -68,4 +68,27 @@ object Icons {
         }
         canvas.drawPath(p, paint)
     }
+
+    /** ↩（前のキーボードに戻る） */
+    fun back(canvas: Canvas, r: RectF, size: Float, paint: Paint) {
+        val cx = r.centerX()
+        val cy = r.centerY()
+        val w = size * 1.3f
+        val h = size * 0.9f
+        val top = cy - h / 2
+        val bottom = cy + h / 2
+        val left = cx - w / 2
+        val rad = h / 2
+        val turnX = cx + w / 2 - rad
+        val p = Path().apply {
+            moveTo(left, top)
+            lineTo(turnX, top)
+            arcTo(RectF(turnX - rad, top, turnX + rad, bottom), -90f, 180f)
+            lineTo(left + w * 0.15f, bottom)
+        }
+        canvas.drawPath(p, paint)
+        val a = h * 0.32f
+        canvas.drawLine(left, top, left + a, top - a, paint)
+        canvas.drawLine(left, top, left + a, top + a, paint)
+    }
 }

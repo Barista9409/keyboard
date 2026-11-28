@@ -58,6 +58,9 @@ class SettingsActivity : Activity() {
         col.addView(heading("2. キーボードの設定"))
         addKeyboardSection(col)
 
+        col.addView(heading("3. 言語設定"))
+        addLanguageSection(col)
+
         col.addView(heading("試し打ち"))
         col.addView(EditText(this).apply { hint = "ここをタップして入力" }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
@@ -222,6 +225,34 @@ class SettingsActivity : Activity() {
         row.addView(valueText)
         box.addView(row)
         return box
+    }
+
+    // ---- 言語設定（Simeji と同じ並び） ----
+
+    private fun addLanguageSection(col: LinearLayout) {
+        col.addView(body("追加済み"))
+        col.addView(languageRow("日本語", "フリック"))
+        col.addView(languageRow("英語", "QWERTYキーボード"))
+        col.addView(switchRow("英語の予測変換", Prefs.englishPrediction(this)) { Prefs.setEnglishPrediction(this, it) })
+        col.addView(body("キーボードのデフォルト言語"))
+        col.addView(radioGroup(
+            listOf(false to "日本語", true to "英語"),
+            Prefs.defaultEnglish(this), horizontal = true,
+        ) { Prefs.setDefaultEnglish(this, it) })
+    }
+
+    private fun languageRow(name: String, layout: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        val p = (10 * dp).toInt()
+        setPadding(0, p, 0, p)
+        addView(TextView(this@SettingsActivity).apply {
+            text = name
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(TextView(this@SettingsActivity).apply {
+            text = layout
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        })
     }
 
     // ---- アプリの更新 ----

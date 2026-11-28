@@ -13,6 +13,7 @@ import android.widget.Toast
 import keyboard.core.Candidate
 import keyboard.core.Composer
 import keyboard.core.DictGroup
+import keyboard.core.EnglishEngine
 import keyboard.core.Flick
 import keyboard.core.InputMode
 import keyboard.core.ShiftState
@@ -41,6 +42,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     /** 今の入力に対する変換候補と、選んでいる候補（-1 = まだ選んでいない）。 */
     private var candidates: List<Candidate> = emptyList()
     private var selected = -1
+
+    /** 英字キーボードで入力中の単語（予測変換用）。 */
+    private val en = StringBuilder()
 
     /** 候補の一覧を開いているか。 */
     private var expanded = false
@@ -124,7 +128,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         clearCandidates()
         composingStart = -1
         shift.reset()
-        if (!restarting) mode = initialMode(info)
+        if (!restarting) {
+            // 設定の「キーボードのデフォルト言語」
+            textMode = if (Prefs.defaultEnglish(this)) Mode.ALPHA else Mode.KANA
+            mode = initialMode(info)
+        }
+        en.setLength(0)
         keyboardView?.cancel()
         applySettings()
     }
@@ -177,6 +186,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onFinishInputView(finishingInput: Boolean) {
         commitRaw()
+        commitEnglishRaw()
         keyboardView?.cancel()
         Engine.saveNow()
         super.onFinishInputView(finishingInput)
@@ -187,13 +197,14 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (composer.isEmpty) return
+        if (composer.isEmpty && en.isEmpty()) return
         if (candidatesStart >= 0) composingStart = candidatesStart
         // 入力欄をタップするなどしてカーソルが未確定文字列の外に出たら、そのまま確定する
         val outside = candidatesStart < 0 || newSelStart != newSelEnd ||
             newSelStart < candidatesStart || newSelStart > candidatesEnd
         if (outside) {
             composer.clear()
+            en.setLength(0)
             clearCandidates()
             composingStart = -1
             currentInputConnection?.finishComposingText()
@@ -210,13 +221,42 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         textChanged()
     }
 
-    /** 英字・数字キー：そのまま入力する。 */
+    /** 英字・数字キー。英字キーボードの英字は予測変換のため入力中にし、それ以外はそのまま入力する。 */
     override fun onText(spec: KeySpec.Text, direction: Flick) {
-        commitPending()
         val c = spec.charFor(direction)
         val text = if (spec.letter && direction == Flick.CENTER) shift.apply(c) else c
-        currentInputConnection?.commitText(text, 1)
         if (spec.letter) shift.afterInput()
+        if (mode == Mode.ALPHA && Prefs.englishPrediction(this) && !isPassword && EnglishEngine.isWordChar(text)) {
+            en.append(text)
+            englishChanged()
+            return
+        }
+        commitPending()
+        currentInputConnection?.commitText(text, 1)
+        refresh()
+    }
+
+    /** 英字の入力中の単語が変わった：予測候補を作り直す。 */
+    private fun englishChanged() {
+        val ic = currentInputConnection ?: return
+        val word = en.toString()
+        candidates = Engine.english.candidates(word).map { Candidate(it, word.length, Candidate.Kind.PREDICTION) }
+        selected = -1
+        if (word.isEmpty()) {
+            ic.setComposingText("", 1)
+            ic.finishComposingText()
+        } else {
+            ic.setComposingText(word, 1)
+        }
+        refresh()
+    }
+
+    /** 英字の入力中の単語をそのまま確定する。 */
+    private fun commitEnglishRaw() {
+        if (en.isEmpty()) return
+        currentInputConnection?.commitText(en.toString(), 1)
+        en.setLength(0)
+        clearCandidates()
         refresh()
     }
 
@@ -246,15 +286,21 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val ic = currentInputConnection ?: return
         when (action) {
             Action.BACKSPACE -> when {
+                en.isNotEmpty() -> {
+                    en.deleteCharAt(en.length - 1)
+                    englishChanged()
+                }
                 selected >= 0 -> unselect() // 候補を選んでいたら、まず選ぶ前に戻す
                 composer.backspace() -> textChanged()
                 else -> sendKey(KeyEvent.KEYCODE_DEL)
             }
             Action.LEFT -> {
+                commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveLeft()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
             }
             Action.RIGHT -> {
+                commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveRight()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
             }
@@ -290,6 +336,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 ic.commitText(" ", 1)
             }
             Action.ENTER -> when {
+                en.isNotEmpty() -> commitEnglishRaw()
                 selected >= 0 -> commitCandidate(selected)
                 !composer.isEmpty -> commitRaw()
                 else -> performEnter()
@@ -351,6 +398,18 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private fun commitCandidate(index: Int) {
         val c = candidates.getOrNull(index) ?: return
         val ic = currentInputConnection ?: return
+        if (en.isNotEmpty()) {
+            // 英語の予測候補：単語のあとに空白を入れて確定し、覚える
+            ic.commitText(c.surface + " ", 1)
+            if (!isPassword) {
+                Engine.english.learn(c.surface)
+                Engine.saveSoon()
+            }
+            en.setLength(0)
+            clearCandidates()
+            refresh()
+            return
+        }
         val input = composer.text
         ic.commitText(c.surface, 1)
         if (!isPassword) {
@@ -376,6 +435,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private fun commitPending() {
         while (selected >= 0 && !composer.isEmpty) commitCandidate(selected)
         commitRaw()
+        commitEnglishRaw()
     }
 
     // ---- 入力欄への反映 ----

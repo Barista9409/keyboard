@@ -54,7 +54,7 @@ sealed class KeySpec {
      * @param chars 方向ごとの文字（CENTER は必須）
      * @param letter 英字（⇧ で大文字になる）
      */
-    class Text(val chars: Map<Flick, String>, val letter: Boolean = false) : KeySpec() {
+    class Text(val chars: Map<Flick, String>, val letter: Boolean = false, val funcStyle: Boolean = false) : KeySpec() {
         val center: String get() = chars.getValue(Flick.CENTER)
         fun charFor(d: Flick): String = chars[d] ?: center
     }
@@ -127,15 +127,17 @@ object KeyLayout {
         )
     }
 
-    /** 数字テンキー。数字キーは左・上・右フリックで記号が入る。 */
+    /** 数字テンキー（Simeji と同じ配列）。下の段の @・0・# は左・上・右フリックで記号が入る。 */
     fun numberKeys(): List<Key> {
+        fun d(c: Int, r: Int, digit: String) = Key(KeySpec.Text(flick(digit)), r, c)
         fun n(c: Int, r: Int, center: String, left: String, up: String, right: String) =
             Key(KeySpec.Text(flick(center, left, up, right)), r, c)
+        fun g(c: Int, r: Int, ch: String) = Key(KeySpec.Text(flick(ch), funcStyle = true), r, c)
         return listOf(
-            f(Action.SYMBOL, 0, 0), n(1, 0, "1", "☆", "♪", "→"), n(2, 0, "2", "¥", "$", "€"), n(3, 0, "3", "%", "°", "#"), f(Action.BACKSPACE, 4, 0),
-            f(Action.LEFT, 0, 1), n(1, 1, "4", "○", "*", "・"), n(2, 1, "5", "+", "×", "÷"), n(3, 1, "6", "<", "=", ">"), f(Action.RIGHT, 4, 1),
-            f(Action.NUM_BACK, 0, 2), n(1, 2, "7", "「", "」", ":"), n(2, 2, "8", "〒", "々", "〆"), n(3, 2, "9", "^", "|", "\\"), f(Action.SPACE, 4, 2),
-            f(Action.MODE, 0, 3), n(1, 3, "(", ")", "[", "]"), n(2, 3, "0", "〜", "…", "@"), n(3, 3, ".", ",", "-", "/"), f(Action.ENTER, 4, 3),
+            f(Action.SYMBOL, 0, 0), d(1, 0, "1"), d(2, 0, "2"), d(3, 0, "3"), f(Action.BACKSPACE, 4, 0),
+            g(0, 1, ":"), d(1, 1, "4"), d(2, 1, "5"), d(3, 1, "6"), g(4, 1, "-"),
+            f(Action.NUM_BACK, 0, 2), d(1, 2, "7"), d(2, 2, "8"), d(3, 2, "9"), f(Action.SPACE, 4, 2),
+            f(Action.MODE, 0, 3), n(1, 3, "@", "&", "~", "…"), n(2, 3, "0", "+", "=", "%"), n(3, 3, "#", ".", "^", ","), f(Action.ENTER, 4, 3),
         )
     }
 

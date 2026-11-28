@@ -233,7 +233,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
     private fun drawKey(canvas: Canvas, k: Key, pressed: Boolean) {
         val spec = k.spec
-        val isChar = spec is KeySpec.Kana || spec is KeySpec.Text ||
+        val isChar = spec is KeySpec.Kana || (spec is KeySpec.Text && !spec.funcStyle) ||
             (spec is KeySpec.Func && (spec.action == Action.FACE_MOD || spec.action == Action.SPACE))
         val isEnter = spec is KeySpec.Func && spec.action == Action.ENTER
         val color = when {
@@ -297,7 +297,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
             Action.RIGHT -> drawText(canvas, "→", r, size * 1.1f)
             Action.NUM_KANA -> drawText(canvas, if (composing) "カナ" else "123", r, size)
             Action.NUMBER -> drawText(canvas, "123", r, size)
-            Action.NUM_BACK -> drawText(canvas, backLabel, r, size)
+            Action.NUM_BACK -> Icons.back(canvas, r, size, iconPaint)
             Action.MODE -> {
                 // 今のモードの文字を赤くする（かな：「あ」が赤、英字：「A」が赤）
                 val alpha = kind == LayoutKind.ALPHA
