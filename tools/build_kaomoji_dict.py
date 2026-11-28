@@ -15,6 +15,7 @@
 使い方: python3 tools/build_kaomoji_dict.py
 """
 import json
+import re
 import unicodedata
 from pathlib import Path
 
@@ -217,6 +218,22 @@ def load_netromdk(d):
         d.add(value, readings, category, "netromdk")
 
 
+KANA_RUN = re.compile(r"[ぁ-ゖァ-ヺー〜～]+")
+
+
+def text_readings(value):
+    """顔文字の中に書かれた、ひらがな・カタカナの言葉を読みにする（半角カナ・カタカナはひらがなに）。"""
+    t = unicodedata.normalize("NFKC", value)  # 半角カナ → 全角
+    out = []
+    for run in KANA_RUN.findall(t):
+        r = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in run)
+        r = r.replace("〜", "ー").replace("～", "ー").strip("ー")
+        # 2文字以上で、同じ文字の繰り返しだけ（ーーー、ああああ）でないもの
+        if len(r) >= 2 and len(set(r)) >= 2 and len(r) <= 12:
+            out.append(r)
+    return out
+
+
 def simeji_tags():
     """Simeji のタグの順番（パネルのタブの順）。"""
     order = [t for t in READ if t not in SKIP_TAGS]
@@ -271,7 +288,9 @@ def main():
     with OUT.open("w", encoding="utf-8", newline="\n") as f:
         f.write("# 顔文字\t読み\tカテゴリ\t出典\n")
         for e in rows:
-            readings = e["readings"] + [r for r in COMMON_READINGS if r not in e["readings"]]
+            # 顔文字の中に書かれた言葉（例：ヽ(๑ὢ๑ヽ)うえーい → うえーい）を先に、タグから付けた読みを後に
+            words = text_readings(e["value"])
+            readings = list(dict.fromkeys(words + e["readings"] + COMMON_READINGS))
             f.write("\t".join([e["value"], " ".join(readings), e["category"], ",".join(e["sources"])]) + "\n")
 
     counts = {c: sum(1 for e in rows if e["category"] == c) for c in CATEGORIES}
