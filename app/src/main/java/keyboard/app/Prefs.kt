@@ -81,6 +81,14 @@ object Prefs {
     fun inlineAutofill(context: Context) = sp(context).getBoolean("inline_autofill", true)
     fun setInlineAutofill(context: Context, on: Boolean) = sp(context).edit().putBoolean("inline_autofill", on).apply()
 
+    /** 通知（SMS など）で届いた認証コードを候補バーに出す。 */
+    fun otpFromNotifications(context: Context) = sp(context).getBoolean("otp_notifications", true)
+    fun setOtpFromNotifications(context: Context, on: Boolean) = sp(context).edit().putBoolean("otp_notifications", on).apply()
+
+    /** コピーした認証コードを候補バーに出す。 */
+    fun otpFromClipboard(context: Context) = sp(context).getBoolean("otp_clipboard", true)
+    fun setOtpFromClipboard(context: Context, on: Boolean) = sp(context).edit().putBoolean("otp_clipboard", on).apply()
+
     // ---- 見た目 ----
 
     fun theme(context: Context): ThemeChoice =

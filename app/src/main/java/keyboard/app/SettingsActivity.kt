@@ -101,6 +101,8 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (section == null) buildMenu()
+        if (section == Section.AUTOFILL && autofillBuilt) { root.removeAllViews(); root.addView(backHeader(this, Section.AUTOFILL.label)); buildAutofill(root) }
+        if (section == Section.AUTOFILL) autofillBuilt = true
         if (::installPermissionRow.isInitialized) installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
         if (::readyText.isInitialized) updateReady()
         // インストールの許可から戻ってきたら、続きを進める
@@ -299,6 +301,29 @@ class SettingsActivity : Activity() {
                 })
             }
         })
+        col.addView(sectionTitle("認証コード（SMS などで届く暗証番号）"))
+        col.addView(card {
+            addView(switchRow(
+                "通知で届いたコードを出す",
+                "SMS や SNS の通知から 4〜8 桁のコードを見つけて候補バーに出す（5分で消える。保存・送信はしない）",
+                Prefs.otpFromNotifications(this@SettingsActivity),
+            ) { Prefs.setOtpFromNotifications(this@SettingsActivity, it) })
+            addView(divider())
+            val allowed = OtpStore.listenerAllowed(this@SettingsActivity)
+            addView(linkRow(
+                if (allowed) "通知へのアクセス：許可済み" else "通知へのアクセスを許可する",
+                if (allowed) "変えるときは Android の設定で" else "「キーボードの認証コード入力」をオンにしてください",
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            })
+            addView(divider())
+            addView(switchRow(
+                "コピーしたコードを出す",
+                "メッセージの数字を長押しでコピーすると、キーボードを開いたときに候補バーに出す",
+                Prefs.otpFromClipboard(this@SettingsActivity),
+            ) { Prefs.setOtpFromClipboard(this@SettingsActivity, it) })
+        })
+
         col.addView(sectionTitle("使い方"))
         col.addView(card {
             addView(rowText(
@@ -359,6 +384,7 @@ class SettingsActivity : Activity() {
     }
 
     private var section: Section? = null
+    private var autofillBuilt = false
     private lateinit var root: LinearLayout
     private var menuAppSub: TextView? = null
 
@@ -388,7 +414,7 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
             addView(divider())
-            addView(linkRow(Section.AUTOFILL.label, "ログイン情報${onOff(Prefs.inlineAutofill(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
+            addView(linkRow(Section.AUTOFILL.label, "ログイン情報${onOff(Prefs.inlineAutofill(c))}・認証コード${onOff(Prefs.otpFromNotifications(c) || Prefs.otpFromClipboard(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
         })
         root.addView(sectionTitle("辞書とアプリ"))
         root.addView(card {

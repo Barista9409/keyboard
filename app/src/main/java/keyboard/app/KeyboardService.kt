@@ -61,8 +61,22 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     /** キーボードの下とナビゲーションバーの間の余白（誤タップ対策）。 */
     private val bottomGap get() = (4 * resources.displayMetrics.density).toInt()
 
+    /** 認証コードが届いたら、キーボードが出ていれば候補に出す。 */
+    private val otpListener: () -> Unit = { showOtp() }
+
+    private fun showOtp() {
+        val bar = inlineBar ?: return
+        bar.setOtp(if (isShown) OtpStore.current(this) else null) { code ->
+            currentInputConnection?.commitText(code.code, 1)
+            OtpStore.consume(code)
+            showOtp()
+        }
+        refresh()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        OtpStore.addListener(otpListener)
         Prefs.listen(this, settingsListener)
         Engine.init(this)
         Updater.schedule(this)
@@ -71,6 +85,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     override fun onWindowShown() {
         super.onWindowShown()
         isShown = true
+        showOtp()
     }
 
     override fun onWindowHidden() {
@@ -79,6 +94,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     }
 
     override fun onDestroy() {
+        OtpStore.removeListener(otpListener)
         Prefs.unlisten(this, settingsListener)
         isShown = false
         Engine.saveNow()

@@ -66,14 +66,49 @@ class InlineBar(context: Context) : HorizontalScrollView(context) {
         visibility = View.GONE
     }
 
+    /** 認証コードの候補（いちばん左に出す）。 */
+    private var otpView: android.widget.TextView? = null
+
     val hasSuggestions: Boolean get() = row.childCount > 0
+
+    /** 認証コードを出す（null なら消す）。タップで onTap。 */
+    fun setOtp(code: OtpStore.Code?, onTap: (OtpStore.Code) -> Unit) {
+        otpView?.let { row.removeView(it) }
+        otpView = null
+        if (code == null) return
+        val dp = resources.displayMetrics.density
+        val v = android.widget.TextView(context).apply {
+            text = "🔑 ${code.code}　${code.from}"
+            textSize = 15f
+            setTextColor(Theme.text)
+            gravity = Gravity.CENTER
+            val p = (14 * dp).toInt()
+            setPadding(p, 0, p, 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Theme.charKey)
+                setStroke(dp.toInt().coerceAtLeast(1), Theme.guideHighlight)
+                cornerRadius = 16 * dp
+            }
+            setOnClickListener { onTap(code) }
+        }
+        otpView = v
+        row.addView(v, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (36 * dp).toInt()).apply {
+            val m = (4 * dp).toInt()
+            setMargins(m, 0, m, 0)
+            gravity = Gravity.CENTER_VERTICAL
+        })
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(barHeight, MeasureSpec.EXACTLY))
     }
 
+    /** ログイン情報の候補を消す（認証コードは残す）。 */
     fun clear() {
-        row.removeAllViews()
+        for (i in row.childCount - 1 downTo 0) {
+            val c = row.getChildAt(i)
+            if (c !== otpView) row.removeViewAt(i)
+        }
     }
 
     /** 自動入力サービスから届いた候補を表示用の部品にして並べる。 */
