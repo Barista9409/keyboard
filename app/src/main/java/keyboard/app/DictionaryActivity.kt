@@ -66,8 +66,8 @@ class DictionaryActivity : Activity() {
 
         // グループのタブ
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        normalTab = Button(this).apply { setOnClickListener { selectGroup(DictGroup.NORMAL) } }
-        kaomojiTab = Button(this).apply { setOnClickListener { selectGroup(DictGroup.KAOMOJI) } }
+        normalTab = Button(this).apply { text = DictGroup.NORMAL.label; setOnClickListener { selectGroup(DictGroup.NORMAL) } }
+        kaomojiTab = Button(this).apply { text = DictGroup.KAOMOJI.label; setOnClickListener { selectGroup(DictGroup.KAOMOJI) } }
         tabs.addView(normalTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         tabs.addView(kaomojiTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         col.addView(tabs)
@@ -104,19 +104,25 @@ class DictionaryActivity : Activity() {
         col.addView(options)
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(Button(this).apply { text = "＋ 追加"; setOnClickListener { editDialog(null) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "貼り付け"; setOnClickListener { importDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "ファイル"; setOnClickListener { pickFile() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "＋ 追加"; setOnClickListener { ifReady { editDialog(null) } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "貼り付け"; setOnClickListener { ifReady { importDialog() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "ファイル"; setOnClickListener { ifReady { pickFile() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         buttons.addView(Button(this).apply { text = "書き出し"; setOnClickListener { export() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         col.addView(buttons)
 
         col.addView(ListView(this).apply {
             adapter = this@DictionaryActivity.adapter
-            setOnItemClickListener { _, _, pos, _ -> editDialog(rows[pos]) }
+            setOnItemClickListener { _, _, pos, _ -> ifReady { editDialog(rows[pos]) } }
         }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
         setContentView(col)
-        selectGroup(DictGroup.NORMAL)
+        countText.text = "読み込み中…"
+        Engine.whenUserDictionaryReady { if (!isFinishing) selectGroup(group) }
+    }
+
+    /** 辞書の読み込みが終わってから操作する（終わる前の変更は消えてしまうため）。 */
+    private fun ifReady(f: () -> Unit) {
+        if (Engine.userDictionaryReady) f() else toast("辞書を読み込み中です。少し待ってください")
     }
 
     private fun selected(f: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
@@ -125,6 +131,7 @@ class DictionaryActivity : Activity() {
     }
 
     private fun selectGroup(g: DictGroup) {
+        if (!Engine.userDictionaryReady) return
         group = g
         category = null
         normalTab.text = (if (g == DictGroup.NORMAL) "● " else "") + DictGroup.NORMAL.label

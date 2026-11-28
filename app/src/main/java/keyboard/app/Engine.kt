@@ -45,18 +45,48 @@ object Engine {
         initialized = true
         app = context.applicationContext
         try {
-            dictionary.loadBuiltinKaomoji(app.assets.open(KAOMOJI_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+            readFile(HISTORY_FILE)?.let { history.load(it) }
+        } catch (e: Exception) {
+            CrashLog.note(app, "学習データを読めません", e)
+        }
+        // 顔文字（何万件）とユーザー辞書は、キーボードの起動を待たせないよう裏で読む
+        Thread({ loadUserDictionary() }, "user-dict-loader").start()
+        Thread({ loadSystemDictionary() }, "dict-loader").start()
+    }
+
+    /** ユーザー辞書（顔文字を含む）を読み込めたか。読み込む前は保存しない（登録した単語を消さないため）。 */
+    @Volatile
+    var userDictionaryReady = false
+        private set
+
+    private val readyListeners = mutableListOf<() -> Unit>()
+
+    /** ユーザー辞書の読み込みが終わったら呼ぶ（もう終わっていればすぐ呼ぶ）。 */
+    fun whenUserDictionaryReady(f: () -> Unit) {
+        if (userDictionaryReady) f() else readyListeners += f
+    }
+
+    private fun loadUserDictionary() {
+        val d = UserDictionary()
+        try {
+            d.loadBuiltinKaomoji(app.assets.open(KAOMOJI_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
         } catch (e: Exception) {
             CrashLog.note(app, "顔文字の辞書を読めません", e)
         }
         try {
-            readFile(USER_FILE)?.let { dictionary.loadUserData(it) }
-            readFile(HISTORY_FILE)?.let { history.load(it) }
+            readFile(USER_FILE)?.let { d.loadUserData(it) }
         } catch (e: Exception) {
-            CrashLog.note(app, "辞書・学習データを読めません", e)
+            CrashLog.note(app, "ユーザー辞書を読めません", e)
         }
-        engine.userDictionaryChanged()
-        Thread({ loadSystemDictionary() }, "dict-loader").start()
+        d.kaomojiFor("") // 索引を裏で作っておく
+        d.kaomojiCategories
+        main.post {
+            engine.userDictionary = d
+            engine.refreshUserLexicon()
+            userDictionaryReady = true
+            readyListeners.toList().forEach { it() }
+            readyListeners.clear()
+        }
     }
 
     private fun loadSystemDictionary() {
@@ -121,7 +151,7 @@ object Engine {
         if (!initialized) return
         main.removeCallbacks(saveRunnable)
         try {
-            writeFile(USER_FILE, dictionary.serialize())
+            if (userDictionaryReady) writeFile(USER_FILE, dictionary.serialize())
             writeFile(HISTORY_FILE, history.serialize())
         } catch (e: Exception) {
             Log.e(TAG, "保存できません", e)

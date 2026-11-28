@@ -28,6 +28,12 @@ class CandidateEngine(
 
     /** ユーザー辞書を変えたら呼ぶ。 */
     fun userDictionaryChanged() {
+        userDictionary.invalidate()
+        refreshUserLexicon()
+    }
+
+    /** 変換に使う「通常」グループの語を作り直す（索引は消さない）。 */
+    fun refreshUserLexicon() {
         userLexicon = userDictionary.normalLexicon()
     }
 

@@ -4,6 +4,14 @@
 出力: data/dictionary/kaomoji.tsv
   列: 顔文字 <TAB> 読み(スペース区切り) <TAB> カテゴリ <TAB> 出典(カンマ区切り)
 
+出典（third_party/）:
+  simeji-kaomoji      Simeji の顔文字一覧（https://simeji.me/kaomoji）。カテゴリ（タグ）と人気（いいね）つき
+  tosainu-cute-aa     Tosainu さんの Gist（読みつき）
+  mozc-emoticon       Mozc の顔文字（読みつき）
+  wavebeem-kaomoji    英語のカテゴリつき
+  netromdk-kaomojidict 英語のタグつき
+カテゴリは Simeji と同じ分け方（笑・悲・照れ・挨拶…）にそろえ、カテゴリの中は人気の順に並べる。
+
 使い方: python3 tools/build_kaomoji_dict.py
 """
 import json
@@ -19,6 +27,56 @@ CATEGORIES = [
     "笑顔", "泣き", "汗・困り", "怒り", "驚き",
     "照れ・ラブ", "挨拶・お礼・謝罪", "動物", "動き", "その他",
 ]
+
+# Simeji のタグ → 変換で使う読み（空ならカテゴリとしてだけ使う）
+READ = {
+    "New!": [], "Instagram": ["いんすた"], "特殊アルファベット": [], "笑": ["わら", "わらう", "にこ", "えがお"],
+    "しょぼん": ["しょぼん"], "かわいい": ["かわいい"], "悲": ["かなしい", "えーん"], "照れ": ["てれ", "てれる"],
+    "挨拶": ["あいさつ"], "焦り": ["あせ", "あせる"], "ラブ": ["らぶ", "すき"], "驚き": ["びっくり", "おどろき"],
+    "怒": ["おこ", "おこる", "いかり"], "キモい": ["きもい"], "キャラ": ["きゃら"], "ライン": ["らいん"],
+    "うごき": ["うごき"], "激しい": ["はげしい"], "特殊": [], "眠い": ["ねむい"], "あいづち": ["あいづち", "うんうん"],
+    "へた字": [], "なかよし": ["なかよし"], "なうぷれ": ["なうぷれ"], "レース系": ["れーす"], "ピースサイン": ["ぴーす"],
+    "動物系": ["どうぶつ"], "花": ["はな"], "量産型": ["りょうさんがた"], "オタク量産型": ["おたく"],
+    "おじさんっぽい": ["おじさん"], "地雷系": ["じらい"], "OK": ["おっけー", "おけ"], "ありがとう": ["ありがとう"],
+    "いちご": ["いちご"], "いってらっしゃい": ["いってらっしゃい"], "うさぎ": ["うさぎ"], "おかえり": ["おかえり"],
+    "おはよう": ["おはよう"], "おやすみ": ["おやすみ"], "お正月": ["おしょうがつ"], "お疲れ様": ["おつかれ", "おつかれさま"],
+    "お祝い": ["おいわい", "おめでとう"], "お辞儀": ["おじぎ"], "お願い": ["おねがい"], "かえる": ["かえる"],
+    "きつね": ["きつね"], "くしゃみ": ["くしゃみ"], "こんにちは": ["こんにちは"], "こんばんは": ["こんばんは"],
+    "ごめん": ["ごめん"], "ただいま": ["ただいま"], "ちょうちょ": ["ちょうちょ"], "はじめまして": ["はじめまして"],
+    "ぶりっ子": ["ぶりっこ"], "よろしく": ["よろしく"], "りんご": ["りんご"], "カニ": ["かに"], "キス": ["きす", "ちゅー"],
+    "キラキラ": ["きらきら"], "クリスマス": ["くりすます"], "シンプル": [], "タコ": ["たこ"], "ハイタッチ": ["はいたっち"],
+    "ハグ": ["はぐ"], "ハロウィン": ["はろうぃん"], "ハート": ["はーと"], "バイバイ": ["ばいばい"], "パンダ": ["ぱんだ"],
+    "プレゼント": ["ぷれぜんと"], "メッセージ": ["めっせーじ"], "メモ": ["めも"], "リボン": ["りぼん"], "乾杯": ["かんぱい"],
+    "人気": [], "仕事": ["しごと"], "体調不良": ["たいちょう"], "勉強": ["べんきょう"], "勝利": ["しょうり"],
+    "同意": ["どうい"], "呼ぶ": ["よぶ"], "喜び": ["よろこび", "うれしい"], "困る": ["こまる", "こまった"],
+    "土下座": ["どげざ"], "天使": ["てんし"], "太陽": ["たいよう"], "帰る": ["かえる"], "待つ": ["まつ"],
+    "忙しい": ["いそがしい"], "応援": ["おうえん", "がんばれ"], "怖い": ["こわい"], "悔しい": ["くやしい"],
+    "戦う": ["たたかう"], "手を振る": ["てをふる"], "投げる": ["なげる"], "拍手": ["はくしゅ"], "拒否": ["きょひ"],
+    "掃除": ["そうじ"], "探す": ["さがす"], "料理": ["りょうり"], "既読": ["きどく"], "星": ["ほし"], "暇": ["ひま"],
+    "月": ["つき"], "未読": ["みどく"], "歌う": ["うたう"], "泣く": ["なく", "えーん"], "熊": ["くま"],
+    "爆笑": ["ばくしょう", "わら"], "犬": ["いぬ"], "猫": ["ねこ"], "猿": ["さる"], "羊": ["ひつじ"],
+    "考える": ["かんがえる"], "虹": ["にじ"], "褒める": ["ほめる"], "記号": [], "誕生日": ["たんじょうび"],
+    "豚": ["ぶた"], "質問": ["しつもん"], "走る": ["はしる"], "踊る": ["おどる"], "返信": ["へんしん"],
+    "野菜": ["やさい"], "長文": [], "隠れる": ["かくれる"], "雨": ["あめ"], "雪": ["ゆき"], "電話": ["でんわ"],
+    "風呂": ["ふろ"], "食べる": ["たべる"], "飲む": ["のむ"], "魚": ["さかな"], "鳥": ["とり"], "鹿": ["しか"],
+}
+# パネルのタブにしないタグ
+SKIP_TAGS = {"New!", "人気"}
+
+# 下の古いカテゴリ（Mozc・wavebeem・netromdk 用）→ Simeji のカテゴリ
+OLD2SIMEJI = {
+    "笑顔": "笑", "泣き": "悲", "汗・困り": "焦り", "怒り": "怒", "驚き": "驚き",
+    "照れ・ラブ": "照れ", "挨拶・お礼・謝罪": "挨拶", "動物": "動物系", "動き": "うごき", "その他": "その他",
+}
+
+# Gist の読み → カテゴリ
+GIST_CATEGORY = {
+    "にこ": "笑", "わーい": "笑", "きゃー": "笑", "きゃぴ": "かわいい", "てへ": "照れ", "てへぺろ": "照れ", "あはは": "爆笑",
+    "なみだ": "悲", "うわーん": "泣く", "しょぼーん": "しょぼん", "よしよし": "なかよし", "なでなで": "なかよし",
+    "ぎゅっ": "ハグ", "ねる": "眠い", "ねむい": "眠い", "おふとん": "眠い", "てれ": "照れ", "じー": "隠れる",
+    "めも": "メモ", "びっくり": "驚き", "えっ": "驚き", "ぽかーん": "驚き", "ぴーす": "ピースサイン", "あせ": "焦り",
+    "あたふた": "焦り", "あつい": "焦り", "むー": "怒", "じたばた": "激しい", "ぱんち": "戦う", "うーん": "考える",
+}
 
 # 全ての顔文字に付ける読み
 COMMON_READINGS = ["かおもじ"]
@@ -100,7 +158,7 @@ class Dict:
     def __init__(self):
         self.entries = {}  # key -> dict
 
-    def add(self, value, readings, category, source):
+    def add(self, value, readings, category, source, vote=0):
         value = value.strip()
         if not value:
             return
@@ -108,13 +166,15 @@ class Dict:
         e = self.entries.get(key)
         if e is None:
             e = self.entries[key] = {
-                "value": key, "readings": [], "category": category, "sources": [],
+                "value": key, "readings": [], "category": category, "sources": [], "vote": 0,
             }
         for r in readings:
             if r and r not in e["readings"]:
                 e["readings"].append(r)
         if source not in e["sources"]:
             e["sources"].append(source)
+        e["vote"] = max(e["vote"], vote)
+        return e
 
 
 def load_mozc(d):
@@ -157,16 +217,54 @@ def load_netromdk(d):
         d.add(value, readings, category, "netromdk")
 
 
+def simeji_tags():
+    """Simeji のタグの順番（パネルのタブの順）。"""
+    order = [t for t in READ if t not in SKIP_TAGS]
+    return order + ["その他"]
+
+
+def load_simeji(d):
+    """third_party/simeji-kaomoji/kaomoji.tsv：顔文字<TAB>タグ（|区切り）<TAB>いいね"""
+    path = TP / "simeji-kaomoji" / "kaomoji.tsv"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) < 3:
+            continue
+        tags = [t for t in c[1].split("|") if t]
+        readings = list(dict.fromkeys(r for t in tags for r in READ.get(t, [])))
+        category = next((t for t in tags if t not in SKIP_TAGS), "その他")
+        d.add(c[0], readings, category, "simeji", int(c[2] or 0))
+
+
+def load_gist(d):
+    """third_party/tosainu-cute-aa/cute_AA.txt：読み<TAB>顔文字<TAB>…"""
+    for line in (TP / "tosainu-cute-aa" / "cute_AA.txt").read_text(encoding="utf-8").splitlines():
+        c = line.split("\t")
+        if len(c) < 2 or not c[1].strip():
+            continue
+        d.add(c[1], [c[0].strip()], GIST_CATEGORY.get(c[0].strip(), "その他"), "tosainu")
+
+
 def main():
     d = Dict()
-    load_mozc(d)       # 読みが一番正確なので最初に読み込む（カテゴリは先勝ち）
+    load_simeji(d)     # カテゴリは先勝ち。Simeji の分け方を優先する
+    load_gist(d)
+    load_mozc(d)
     load_wavebeem(d)
     load_netromdk(d)
 
-    rows = sorted(
-        d.entries.values(),
-        key=lambda e: CATEGORIES.index(e["category"]),
-    )
+    order = simeji_tags()
+    for e in d.entries.values():
+        e["category"] = OLD2SIMEJI.get(e["category"], e["category"])
+        if e["category"] not in order:
+            e["category"] = "その他"
+    seq = {id(e): i for i, e in enumerate(d.entries.values())}
+    rows = sorted(d.entries.values(), key=lambda e: (order.index(e["category"]), -e["vote"], seq[id(e)]))
+    CATEGORIES[:] = [c for c in order if any(e["category"] == c for e in rows)]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="\n") as f:
         f.write("# 顔文字\t読み\tカテゴリ\t出典\n")

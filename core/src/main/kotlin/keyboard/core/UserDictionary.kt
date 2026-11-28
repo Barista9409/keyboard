@@ -33,16 +33,36 @@ class UserDictionary {
     private val entries = ArrayList<DictEntry>()
     private var orderSeq = 0L
 
+    /** 読み → 顔文字の索引（何万件あっても速く引けるように）。中身を変えたら invalidate() する。 */
+    private var kaomojiIndex: Map<String, List<DictEntry>>? = null
+    private var categoryCache: List<String>? = null
+
+    /** 項目を外から書き換えたら呼ぶ（読み・非表示など）。 */
+    fun invalidate() {
+        kaomojiIndex = null
+        categoryCache = null
+    }
+
+    private fun index(): Map<String, List<DictEntry>> = kaomojiIndex ?: HashMap<String, MutableList<DictEntry>>().also { m ->
+        for (e in entries) {
+            if (e.group != DictGroup.KAOMOJI) continue
+            for (r in e.readings) m.getOrPut(r) { ArrayList() }.add(e)
+        }
+        kaomojiIndex = m
+    }
+
     val all: List<DictEntry> get() = entries
 
     fun entries(group: DictGroup): List<DictEntry> = entries.filter { it.group == group }
 
     /** 顔文字のカテゴリ（パネルのタブの順）。 */
     val kaomojiCategories: List<String>
-        get() = entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct().toList()
+        get() = categoryCache ?: entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct().toList()
+            .also { categoryCache = it }
 
     /** 最初から入っている顔文字（kaomoji.tsv：顔文字・読み・カテゴリ・出典）を読む。 */
     fun loadBuiltinKaomoji(tsv: String) {
+        invalidate()
         entries.removeAll { it.builtin }
         for (line in tsv.lineSequence()) {
             if (line.isBlank() || line.startsWith("#")) continue
@@ -54,6 +74,7 @@ class UserDictionary {
 
     /** 自分で変えた内容（serialize() の文字列）を読む。最初から入っている顔文字を読んだ後に呼ぶ。 */
     fun loadUserData(text: String) {
+        invalidate()
         entries.removeAll { !it.builtin }
         val builtin = entries.filter { it.builtin }.associateBy { it.word }
         for (line in text.lineSequence()) {
@@ -101,12 +122,14 @@ class UserDictionary {
     fun add(word: String, readings: List<String>, group: DictGroup, category: String = ""): DictEntry {
         val e = DictEntry(word, readings.filter { it.isNotBlank() }, group, category.ifBlank { if (group == DictGroup.KAOMOJI) "その他" else "" }, builtin = false, order = orderSeq++)
         entries += e
+        invalidate()
         return e
     }
 
     /** 自分で登録した項目を消す。最初から入っている項目は消せない（false）。 */
     fun remove(e: DictEntry): Boolean {
         if (e.builtin) return false
+        invalidate()
         return entries.remove(e)
     }
 
@@ -135,6 +158,7 @@ class UserDictionary {
             }
             n++
         }
+        invalidate()
         return n
     }
 
@@ -157,8 +181,8 @@ class UserDictionary {
 
     /** 読みがちょうど reading の顔文字（お気に入り → よく使う順）。 */
     fun kaomojiFor(reading: String, limit: Int = 200): List<String> =
-        entries.asSequence()
-            .filter { it.group == DictGroup.KAOMOJI && !it.hidden && reading in it.readings }
+        index()[reading].orEmpty().asSequence()
+            .filter { !it.hidden }
             .sortedWith(usageOrder)
             .take(limit)
             .map { it.word }
