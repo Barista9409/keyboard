@@ -114,6 +114,10 @@ object Prefs {
     fun inlineAutofill(context: Context) = sp(context).getBoolean("inline_autofill", true)
     fun setInlineAutofill(context: Context, on: Boolean) = sp(context).edit().putBoolean("inline_autofill", on).apply()
 
+    /** パスワード欄の候補バーに出す「開く」ボタン：bitwarden／google／none。 */
+    fun passwordButton(context: Context) = sp(context).getString("password_button", "bitwarden") ?: "bitwarden"
+    fun setPasswordButton(context: Context, v: String) = sp(context).edit().putString("password_button", v).apply()
+
     /** 通知（SMS など）で届いた認証コードを候補バーに出す。 */
     fun otpFromNotifications(context: Context) = sp(context).getBoolean("otp_notifications", true)
     fun setOtpFromNotifications(context: Context, on: Boolean) = sp(context).edit().putBoolean("otp_notifications", on).apply()

@@ -325,6 +325,13 @@ class SettingsActivity : Activity() {
                 Prefs.inlineAutofill(this@SettingsActivity),
             ) { Prefs.setInlineAutofill(this@SettingsActivity, it) })
             addView(divider())
+            addView(choiceRow(
+                "パスワード欄のボタン",
+                listOf("bitwarden" to "Bitwarden を開く", "google" to "Google パスワードを開く", "none" to "出さない"),
+                { Prefs.passwordButton(this@SettingsActivity) },
+                "パスワード欄で、候補バーに「🔒」のボタンを出す（自動入力の候補が出ないときに）",
+            ) { Prefs.setPasswordButton(this@SettingsActivity, it) })
+            addView(divider())
             addView(valueRow("今の自動入力サービス", autofillServiceName() ?: "なし"))
             addView(divider())
             addView(linkRow("自動入力サービスを選ぶ", "Android の設定で Bitwarden か Google パスワード マネージャーを選ぶ") {
@@ -367,6 +374,7 @@ class SettingsActivity : Activity() {
             addView(rowText(
                 "1. 「自動入力サービスを選ぶ」で、使うパスワード管理（Bitwarden か Google）を選ぶ\n" +
                     "2. Bitwarden の場合は、Bitwarden の設定 →「自動入力」→「インライン自動入力を使う」をオンにする\n" +
+                    "※ Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」も必要\n" +
                     "3. アプリのログイン欄をタップすると、候補バーの場所にログイン情報が出る",
                 14f,
             ).apply { setPadding(pad, pad, pad, pad); setLineSpacing(0f, 1.3f) })

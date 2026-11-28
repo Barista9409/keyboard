@@ -66,6 +66,35 @@ class InlineBar(context: Context) : HorizontalScrollView(context) {
         visibility = View.GONE
     }
 
+    /** パスワード欄の「🔒 Bitwarden」などのボタン（いちばん右に出す）。 */
+    private var helperView: android.widget.TextView? = null
+
+    fun setHelper(label: String?, onTap: () -> Unit) {
+        helperView?.let { row.removeView(it) }
+        helperView = null
+        if (label == null) return
+        val dp = resources.displayMetrics.density
+        val v = android.widget.TextView(context).apply {
+            text = label
+            textSize = 15f
+            setTextColor(Theme.text)
+            gravity = Gravity.CENTER
+            val p = (14 * dp).toInt()
+            setPadding(p, 0, p, 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Theme.funcKey)
+                cornerRadius = 16 * dp
+            }
+            setOnClickListener { onTap() }
+        }
+        helperView = v
+        row.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (36 * dp).toInt()).apply {
+            val m = (4 * dp).toInt()
+            setMargins(m, 0, m, 0)
+            gravity = Gravity.CENTER_VERTICAL
+        })
+    }
+
     /** 認証コードの候補（いちばん左に出す）。 */
     private var otpView: android.widget.TextView? = null
 
@@ -107,7 +136,7 @@ class InlineBar(context: Context) : HorizontalScrollView(context) {
     fun clear() {
         for (i in row.childCount - 1 downTo 0) {
             val c = row.getChildAt(i)
-            if (c !== otpView) row.removeViewAt(i)
+            if (c !== otpView && c !== helperView) row.removeViewAt(i)
         }
     }
 
@@ -119,7 +148,8 @@ class InlineBar(context: Context) : HorizontalScrollView(context) {
         for (s in suggestions) {
             s.inflate(context, size, context.mainExecutor) { view ->
                 if (view != null) {
-                    row.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    val at = if (helperView != null) row.childCount - 1 else row.childCount
+                    row.addView(view, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                         setMargins(m, 0, m, 0)
                         gravity = Gravity.CENTER_VERTICAL
                     })
