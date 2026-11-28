@@ -37,7 +37,6 @@ class SettingsActivity : Activity() {
     private lateinit var updateStatus: TextView
     private lateinit var updateButton: Button
     private lateinit var installPermissionRow: View
-    private lateinit var readyText: TextView
     private val onUpdateState: (Updater.State) -> Unit = { showUpdateState(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +60,6 @@ class SettingsActivity : Activity() {
         }
         when (section) {
             null -> Unit // メニューは onResume で作る（戻ってきたとき、今の設定の説明を新しくするため）
-            Section.READY -> buildReady(root)
             Section.INPUT -> buildInput(root)
             Section.LOOK -> buildLook(root)
             Section.KEYS -> buildKeys(root)
@@ -146,23 +144,8 @@ class SettingsActivity : Activity() {
         if (section == Section.AUTOFILL && autofillBuilt) { root.removeAllViews(); root.addView(backHeader(this, Section.AUTOFILL.label)); buildAutofill(root) }
         if (section == Section.AUTOFILL) autofillBuilt = true
         if (::installPermissionRow.isInitialized) installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
-        if (::readyText.isInitialized) updateReady()
         // インストールの許可から戻ってきたら、続きを進める
         if (autoProceed && updater.canInstall()) proceed(updater.state)
-    }
-
-    /** このキーボードが有効か・選ばれているかを表示する。 */
-    private fun updateReady() {
-        val imm = getSystemService(InputMethodManager::class.java)
-        val enabled = imm?.enabledInputMethodList?.any { it.packageName == packageName } == true
-        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
-        val selected = current.startsWith("$packageName/")
-        readyText.text = when {
-            enabled && selected -> "✓ このキーボードを使っています"
-            enabled -> "有効になっています。「使うキーボードを選ぶ」で切り替えてください"
-            else -> "まだ有効になっていません。「キーボードを有効にする」でオンにしてください"
-        }
-        readyText.setTextColor(if (enabled && selected) ACCENT else UiColors.text)
     }
 
     private fun confirmResetLearning() {
@@ -175,24 +158,6 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this, "学習をリセットしました", Toast.LENGTH_SHORT).show()
             }
             .show()
-    }
-
-    private fun buildReady(col: LinearLayout) {
-        col.addView(card {
-            readyText = rowText("", 15f).apply { setPadding(pad, pad, pad, pad / 2) }
-            addView(readyText)
-            addView(linkRow("キーボードを有効にする", "ほかのキーボードはオフにすると、地球儀ボタンが出ません") {
-                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-            })
-            addView(divider())
-            addView(linkRow("使うキーボードを選ぶ") {
-                getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
-            })
-            addView(divider())
-            addView(EditText(this@SettingsActivity).apply {
-                hint = "試し打ち：ここをタップして入力"
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
-        })
     }
 
     private fun buildInput(col: LinearLayout) {
@@ -416,7 +381,6 @@ class SettingsActivity : Activity() {
 
     /** 設定のグループ。メニューから開く。 */
     private enum class Section(val label: String) {
-        READY("キーボードの準備"),
         INPUT("入力と変換"),
         LOOK("見た目"),
         KEYS("キーの操作"),
@@ -445,10 +409,9 @@ class SettingsActivity : Activity() {
             InputMode.FLICK_TOGGLE -> "フリック＋ケータイ"
         }
         fun onOff(b: Boolean) = if (b) "オン" else "オフ"
+        root.addView(card { addView(readyRow()) })
         root.addView(sectionTitle("設定"))
         root.addView(card {
-            addView(linkRow(Section.READY.label, readySummary()) { open(Section.READY) })
-            addView(divider())
             addView(linkRow(Section.INPUT.label, "$modeLabel・予測変換${onOff(Prefs.prediction(c))}・学習${onOff(Prefs.learning(c))}") { open(Section.INPUT) })
             addView(divider())
             addView(linkRow(Section.LOOK.label, "${Prefs.theme(c).label}・文字の大きさ ${Prefs.keyTextPercent(c)}%") { open(Section.LOOK) })
@@ -472,14 +435,20 @@ class SettingsActivity : Activity() {
         showMenuUpdate(updater.state)
     }
 
-    private fun readySummary(): String {
+    /** メニューのいちばん上：使える状態なら ✓ だけ、まだなら次にすることを1行で。 */
+    private fun readyRow(): View {
         val imm = getSystemService(InputMethodManager::class.java)
         val enabled = imm?.enabledInputMethodList?.any { it.packageName == packageName } == true
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
         return when {
-            enabled && current.startsWith("$packageName/") -> "✓ このキーボードを使っています"
-            enabled -> "有効。使うキーボードに選んでください"
-            else -> "まだ有効になっていません"
+            enabled && current.startsWith("$packageName/") ->
+                rowText("✓ もじもじを使っています", 15f, ACCENT).apply { setPadding(pad, pad, pad, pad) }
+            enabled -> linkRow("もじもじに切り替える", "使うキーボードに選んでください") {
+                imm?.showInputMethodPicker()
+            }
+            else -> linkRow("もじもじを有効にする", "オンにしたら、ほかのキーボードはオフに（地球儀ボタンが出なくなります）") {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            }
         }
     }
 
