@@ -509,38 +509,46 @@ class SettingsActivity : Activity() {
     private val previewHolder by lazy {
         android.widget.FrameLayout(this).apply { setBackgroundColor(BG) }
     }
-    private var portraitPreview: KeyboardView? = null
-    private var landscapePreview: LandscapePreviewView? = null
+    private var realPreview: KeyboardView? = null
+    private var screenPreview: ScreenPreviewView? = null
 
-    /** 見本を今の設定にする（たて：本物のキーボード、よこ：縮めた画面）。 */
+    /**
+     * 見本を今の設定にする。選んだ向き（たて／よこ）が今の画面の向きと同じなら本物のキーボード、
+     * 違えば縮めた画面の図。
+     */
     private fun updatePreview() {
         if (section != Section.SIZE) return
         Theme.use(Theme.resolve(this, Prefs.theme(this)))
-        if (!landscapeTab) {
-            val kv = portraitPreview ?: KeyboardView(this, object : KeyboardView.Listener {
+        val land = landscapeTab
+        val deviceLand = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val view: View = if (land == deviceLand) {
+            (realPreview ?: KeyboardView(this, object : KeyboardView.Listener {
                 override fun onKana(spec: KeySpec.Kana, direction: keyboard.core.Flick) = Unit
                 override fun onText(spec: KeySpec.Text, direction: keyboard.core.Flick) = Unit
                 override fun onAction(action: Action) = Unit
                 override fun onLongPress(action: Action) = false
-            }).also { portraitPreview = it }
-            kv.heightScale = Prefs.heightPercent(this, false) / 100f
-            kv.oneHand = Prefs.oneHand(this)
-            kv.textScale = Prefs.keyTextPercent(this) / 100f
-            if (kv.parent == null) {
-                previewHolder.removeAllViews()
-                previewHolder.addView(kv, MATCH_PARENT, WRAP_CONTENT)
+            }).also { realPreview = it }).apply {
+                heightScale = Prefs.heightPercent(this@SettingsActivity, land) / 100f
+                oneHand = Prefs.oneHand(this@SettingsActivity)
+                landscapeLayout = Prefs.landscapeLayout(this@SettingsActivity)
+                textScale = Prefs.keyTextPercent(this@SettingsActivity) / 100f
             }
-            kv.requestLayout()
         } else {
-            val lv = landscapePreview ?: LandscapePreviewView(this).also { landscapePreview = it }
-            lv.heightScale = Prefs.heightPercent(this, true) / 100f
-            lv.layout = Prefs.landscapeLayout(this)
-            if (lv.parent == null) {
-                previewHolder.removeAllViews()
-                previewHolder.addView(lv, MATCH_PARENT, WRAP_CONTENT)
+            (screenPreview?.takeIf { (it.tag as? Boolean) == land } ?: ScreenPreviewView(this, land).also {
+                it.tag = land
+                screenPreview = it
+            }).apply {
+                heightScale = Prefs.heightPercent(this@SettingsActivity, land) / 100f
+                oneHand = Prefs.oneHand(this@SettingsActivity)
+                layout = Prefs.landscapeLayout(this@SettingsActivity)
             }
-            lv.requestLayout()
         }
+        if (view.parent !== previewHolder) {
+            previewHolder.removeAllViews()
+            previewHolder.addView(view, MATCH_PARENT, WRAP_CONTENT)
+        }
+        view.requestLayout()
+        view.invalidate()
     }
 
     private fun buildOrientationArea() {
@@ -555,13 +563,13 @@ class SettingsActivity : Activity() {
         area.addView(divider())
         if (!land) {
             area.addView(choiceRow(
-                "片手入力",
-                listOf(OneHand.FULL to "全幅", OneHand.LEFT to "左寄", OneHand.RIGHT to "右寄"),
+                "配置",
+                listOf(OneHand.FULL to "全幅", OneHand.LEFT to "左手用（左に寄せる）", OneHand.RIGHT to "右手用（右に寄せる）"),
                 { Prefs.oneHand(this) },
             ) { Prefs.setOneHand(this, it); updatePreview() })
         } else {
             area.addView(choiceRow(
-                "横向きの配置",
+                "配置",
                 listOf(
                     LandscapeLayout.SPLIT_RIGHT to "分割・右手用",
                     LandscapeLayout.SPLIT_LEFT to "分割・左手用",
