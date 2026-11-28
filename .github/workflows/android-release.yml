@@ -5,9 +5,8 @@
 # app/release-notes.txt に変更点を書いて main に push する。
 # リリース v<versionName> がまだなければ、署名付き APK を作ってリリースを作成する。
 #
-# リポジトリの Secrets（Settings > Secrets and variables > Actions）：
-#   KEYBOARD_KEYSTORE_BASE64    keyboard-release.jks を base64 にしたもの
-#   KEYBOARD_KEYSTORE_PASSWORD  キーストアのパスワード
+# リポジトリの Secrets（Settings > Secrets and variables > Actions > Repository secrets）：
+#   KEYBOARD_KEYSTORE_PASSWORD  キーストアのパスワード（release/keyboard-release.jks.enc を戻すのにも使う）
 #   KEYBOARD_KEY_PASSWORD       鍵のパスワード
 name: Android release
 
@@ -66,34 +65,30 @@ jobs:
         if: steps.ver.outputs.skip == 'false'
         run: python3 tools/build_mozc_dict.py --fetch --out app/build/generated/dictAssets/mozc.dict
 
-      # Secrets（推奨）にも Variables にもない場合だけ止める。どれが読めないかを表示する（値は表示しない）
+      # リリース用の鍵は release/keyboard-release.jks.enc（パスワードで AES-256 暗号化）をリポジトリに置き、
+      # Secret のパスワードで元に戻す。長い base64 をスマホでコピーしなくて済むように
       - name: リリース用の鍵を戻す
         if: steps.ver.outputs.skip == 'false'
         env:
-          KEYSTORE_B64: ${{ secrets.KEYBOARD_KEYSTORE_BASE64 || vars.KEYBOARD_KEYSTORE_BASE64 }}
           STORE_PW: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD || vars.KEYBOARD_KEYSTORE_PASSWORD }}
           KEY_PW: ${{ secrets.KEYBOARD_KEY_PASSWORD || vars.KEYBOARD_KEY_PASSWORD }}
         run: |
-          missing=0
-          for n in KEYSTORE_B64 STORE_PW KEY_PW; do
-            if [ -z "${!n}" ]; then echo "読めない: $n"; missing=1; else echo "OK: $n"; fi
+          for n in STORE_PW KEY_PW; do
+            if [ -z "${!n}" ]; then
+              echo "読めない: $n。Settings > Secrets and variables > Actions の「Repository secrets」に KEYBOARD_KEYSTORE_PASSWORD / KEYBOARD_KEY_PASSWORD を登録してください"
+              exit 1
+            fi
           done
-          if [ "$missing" = 1 ]; then
-            echo "Settings > Secrets and variables > Actions の「Repository secrets」に KEYBOARD_KEYSTORE_BASE64 / KEYBOARD_KEYSTORE_PASSWORD / KEYBOARD_KEY_PASSWORD を登録してください"
-            exit 1
-          fi
-          # base64 に使わない文字（スマホでのコピーで混ざる空白・改行・全角文字など）を取り除く
-          clean=$(printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=')
-          echo "KEYSTORE_B64 の文字数: 登録値 ${#KEYSTORE_B64} → 整理後 ${#clean}（正しくは 5648）"
-          if ! printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/keyboard-release.jks" 2>/dev/null; then
-            echo "KEYBOARD_KEYSTORE_BASE64 を鍵ファイルに戻せません。途中で切れている可能性があります。Keywords の SECRETS.md から全体をコピーし直してください"
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in release/keyboard-release.jks.enc \
+               -out "$RUNNER_TEMP/keyboard-release.jks" -pass env:STORE_PW 2>/dev/null; then
+            echo "鍵ファイルを元に戻せません。KEYBOARD_KEYSTORE_PASSWORD が違う可能性があります"
             exit 1
           fi
           # 戻した鍵が正しいか（SHA-256 指紋が Keywords に記録したものと同じか）
           fp=$(keytool -list -v -keystore "$RUNNER_TEMP/keyboard-release.jks" -storepass "$STORE_PW" -alias keyboard 2>&1 | sed -n 's/.*SHA256: //p' | head -1)
           expected="9F:D4:91:A6:0E:F5:F2:A9:28:7A:2A:0B:24:44:F6:16:5B:38:0A:F0:E4:8C:E3:D9:CF:0A:25:3F:B5:B5:BF:D5"
           if [ "$fp" != "$expected" ]; then
-            echo "鍵の指紋が違うか、パスワードが合いません（読めた指紋: ${fp:-なし}）"
+            echo "鍵の指紋が違います（読めた指紋: ${fp:-なし}）"
             exit 1
           fi
           echo "鍵の指紋 OK"
