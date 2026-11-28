@@ -143,7 +143,7 @@ class SettingsActivity : Activity() {
         if (section == null) buildMenu()
         if (section == Section.AUTOFILL && autofillBuilt) { root.removeAllViews(); root.addView(backHeader(this, Section.AUTOFILL.label)); buildAutofill(root) }
         if (section == Section.AUTOFILL) autofillBuilt = true
-        if (::installPermissionRow.isInitialized) installPermissionRow.visibility = if (updater.canInstall()) View.GONE else View.VISIBLE
+        if (::installPermissionRow.isInitialized) findSubText(installPermissionRow)?.text = installPermissionText()
         // インストールの許可から戻ってきたら、続きを進める
         if (autoProceed && updater.canInstall()) proceed(updater.state)
     }
@@ -327,10 +327,15 @@ class SettingsActivity : Activity() {
                 // オンにしたとき、まだ許可していなければ Android の許可の画面を開く
                 if (on && !OtpStore.listenerAllowed(this@SettingsActivity)) showNotificationAccessHelp()
             })
-            if (Prefs.otpFromNotifications(this@SettingsActivity) && !allowed) {
-                addView(divider())
-                addView(linkRow("通知へのアクセスを許可する", "まだ許可されていません") { showNotificationAccessHelp() })
-            }
+            // 許可したあとも消さない（取り消したいときに Android の設定を開けるように）
+            addView(divider())
+            addView(linkRow("通知へのアクセス", if (allowed) "許可済み" else "未許可（タップして許可）") {
+                if (allowed) {
+                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                } else {
+                    showNotificationAccessHelp()
+                }
+            })
             addView(divider())
             addView(switchRow(
                 "コピーしたコードを出す",
@@ -592,7 +597,7 @@ class SettingsActivity : Activity() {
             setOnClickListener { onUpdateButton() }
         }
         box.addView(updateButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
-        installPermissionRow = linkRow("このアプリからのインストールを許可する", "自動更新に必要です") {
+        installPermissionRow = linkRow("アプリのインストールの許可", installPermissionText()) {
             startActivity(updater.installPermissionIntent())
         }
         box.addView(installPermissionRow)
@@ -623,6 +628,8 @@ class SettingsActivity : Activity() {
         box.addView(divider())
         box.addView(linkRow("使っているデータのライセンス") { showLicenses() })
     }
+
+    private fun installPermissionText() = if (updater.canInstall()) "許可済み" else "未許可（更新に必要。タップして許可）"
 
     /** 更新ボタンを押したら、確認 → ダウンロード → インストールまで続けて進める。 */
     private var autoProceed = false
