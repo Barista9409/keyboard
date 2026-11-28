@@ -70,10 +70,22 @@ class SettingsActivity : Activity() {
             Section.DICT -> buildDict(root)
             Section.APP -> buildApp(root)
         }
-        setContentView(ScrollView(this).apply {
-            fitsSystemWindows = true
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(BG)
             addView(root, MATCH_PARENT, WRAP_CONTENT)
+        }
+        setContentView(android.widget.FrameLayout(this).apply {
+            fitsSystemWindows = true
+            setBackgroundColor(BG)
+            addView(scroll, MATCH_PARENT, MATCH_PARENT)
+            if (section == Section.SIZE) {
+                // 大きさ・配置：画面の下に見本のキーボードを出し、操作するとすぐ変わる
+                addView(previewHolder, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+                previewHolder.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    if (scroll.paddingBottom != v.height) scroll.setPadding(0, 0, 0, v.height)
+                }
+                updatePreview()
+            }
         })
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -343,15 +355,17 @@ class SettingsActivity : Activity() {
         col.addView(card {
             addView(switchRow(
                 "通知のコードを出す",
-                if (Prefs.otpFromNotifications(this@SettingsActivity) && !allowed) "通知へのアクセスが必要です（タップして許可）" else null,
+                null,
                 Prefs.otpFromNotifications(this@SettingsActivity),
             ) { on ->
                 Prefs.setOtpFromNotifications(this@SettingsActivity, on)
                 // オンにしたとき、まだ許可していなければ Android の許可の画面を開く
-                if (on && !OtpStore.listenerAllowed(this@SettingsActivity)) {
-                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                }
+                if (on && !OtpStore.listenerAllowed(this@SettingsActivity)) showNotificationAccessHelp()
             })
+            if (Prefs.otpFromNotifications(this@SettingsActivity) && !allowed) {
+                addView(divider())
+                addView(linkRow("通知へのアクセスを許可する", "まだ許可されていません") { showNotificationAccessHelp() })
+            }
             addView(divider())
             addView(switchRow(
                 "コピーしたコードを出す",
@@ -359,6 +373,31 @@ class SettingsActivity : Activity() {
                 Prefs.otpFromClipboard(this@SettingsActivity),
             ) { Prefs.setOtpFromClipboard(this@SettingsActivity, it) })
         })
+    }
+
+    /**
+     * 通知へのアクセスの許可の案内。Play ストア以外から入れたアプリは、Android 13 以降
+     * 「制限付き設定」でブロックされるので、先にアプリ情報で解除してもらう。
+     */
+    private fun showNotificationAccessHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("通知へのアクセス")
+            .setMessage(
+                "「アクセスを拒否されました」と出るときは：\n\n" +
+                    "1. 「アプリ情報」を開く\n" +
+                    "2. 右上の「︙」→「制限付き設定を許可」\n" +
+                    "3. 戻って「通知へのアクセス」で「もじもじの認証コード入力」をオン",
+            )
+            .setPositiveButton("通知へのアクセス") { _, _ ->
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            }
+            .setNeutralButton("アプリ情報") { _, _ ->
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
     }
 
     private fun buildDict(col: LinearLayout) {
@@ -490,12 +529,53 @@ class SettingsActivity : Activity() {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
     }
 
+    // ---- 大きさの見本 ----
+
+    private val previewHolder by lazy {
+        android.widget.FrameLayout(this).apply { setBackgroundColor(BG) }
+    }
+    private var portraitPreview: KeyboardView? = null
+    private var landscapePreview: LandscapePreviewView? = null
+
+    /** 見本を今の設定にする（たて：本物のキーボード、よこ：縮めた画面）。 */
+    private fun updatePreview() {
+        if (section != Section.SIZE) return
+        Theme.use(Theme.resolve(this, Prefs.theme(this)))
+        if (!landscapeTab) {
+            val kv = portraitPreview ?: KeyboardView(this, object : KeyboardView.Listener {
+                override fun onKana(spec: KeySpec.Kana, direction: keyboard.core.Flick) = Unit
+                override fun onText(spec: KeySpec.Text, direction: keyboard.core.Flick) = Unit
+                override fun onAction(action: Action) = Unit
+                override fun onLongPress(action: Action) = false
+            }).also { portraitPreview = it }
+            kv.heightScale = Prefs.heightPercent(this, false) / 100f
+            kv.oneHand = Prefs.oneHand(this)
+            kv.textScale = Prefs.keyTextPercent(this) / 100f
+            if (kv.parent == null) {
+                previewHolder.removeAllViews()
+                previewHolder.addView(kv, MATCH_PARENT, WRAP_CONTENT)
+            }
+            kv.requestLayout()
+        } else {
+            val lv = landscapePreview ?: LandscapePreviewView(this).also { landscapePreview = it }
+            lv.heightScale = Prefs.heightPercent(this, true) / 100f
+            lv.layout = Prefs.landscapeLayout(this)
+            if (lv.parent == null) {
+                previewHolder.removeAllViews()
+                previewHolder.addView(lv, MATCH_PARENT, WRAP_CONTENT)
+            }
+            lv.requestLayout()
+        }
+    }
+
     private fun buildOrientationArea() {
+        updatePreview()
         val area = orientationArea
         area.removeAllViews()
         val land = landscapeTab
         area.addView(sliderRow("高さ調整", "100 が標準", 50, 150, Prefs.heightPercent(this, land)) {
             Prefs.setHeightPercent(this, land, it)
+            updatePreview()
         })
         area.addView(divider())
         if (!land) {
@@ -503,7 +583,7 @@ class SettingsActivity : Activity() {
                 "片手入力",
                 listOf(OneHand.FULL to "全幅", OneHand.LEFT to "左寄", OneHand.RIGHT to "右寄"),
                 { Prefs.oneHand(this) },
-            ) { Prefs.setOneHand(this, it) })
+            ) { Prefs.setOneHand(this, it); updatePreview() })
         } else {
             area.addView(choiceRow(
                 "横向きの配置",
@@ -513,7 +593,7 @@ class SettingsActivity : Activity() {
                     LandscapeLayout.CENTER to "まとめて中央",
                 ),
                 { Prefs.landscapeLayout(this) },
-            ) { Prefs.setLandscapeLayout(this, it) })
+            ) { Prefs.setLandscapeLayout(this, it); updatePreview() })
         }
     }
 
