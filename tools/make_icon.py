@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""アプリのアイコン（柔らかいアニメ調のキーボードのキャラクター）を作る。
+"""アプリのアイコン（立体的なキーに「あ」）を作る。
+
+「あ」の形は M PLUS Rounded 1c Bold（SIL Open Font License）の字形を図形にしたもの。
 
 同じ図形から、Android のベクター画像（アダプティブアイコン）と、確認用の SVG を書き出す。
   python3 tools/make_icon.py [--preview out.svg]
@@ -37,56 +39,33 @@ def star(cx, cy, r):
             f"Q{cx - k:g},{cy - k:g} {cx:g},{cy - r:g} Z")
 
 
-# (path, fill, stroke, strokeWidth, alpha)
+# 「あ」の字形（M PLUS Rounded 1c Bold、中心 (54,50)・高さ 32 に合わせた座標）
+GLYPH_A = "M47.4 51.24Q43.36 53.48 43.36 57Q43.36 58.65 44.13 59.53Q44.9 60.41 46.3 60.41Q46.96 60.41 47.32 60.33Q47.66 60.26 47.66 59.93V51.42Q47.66 51.31 47.56 51.26Q47.47 51.2 47.4 51.24ZM56.09 49.29Q54.26 49.29 52.5 49.59Q52.17 49.66 52.17 49.95V57.36Q52.17 57.44 52.28 57.49Q52.39 57.55 52.42 57.47Q55.58 54.54 57.63 49.7Q57.67 49.59 57.61 49.46Q57.56 49.33 57.45 49.33Q57.01 49.29 56.09 49.29ZM45.82 64.59Q42.59 64.59 40.65 62.66Q38.71 60.74 38.71 57.47Q38.71 53.81 40.98 50.93Q43.25 48.05 47.4 46.54Q47.66 46.43 47.66 46.14V42.4Q47.66 42.07 47.32 42.07H42.26Q41.46 42.07 40.89 41.5Q40.32 40.93 40.32 40.12Q40.32 39.32 40.89 38.75Q41.46 38.18 42.26 38.18H47.32Q47.66 38.18 47.66 37.85V36.09Q47.66 35.25 48.26 34.62Q48.87 34 49.71 34H50.08Q50.92 34 51.54 34.62Q52.17 35.25 52.17 36.09V37.85Q52.17 38.18 52.46 38.18H65.74Q66.54 38.18 67.11 38.75Q67.68 39.32 67.68 40.12Q67.68 40.93 67.11 41.5Q66.54 42.07 65.74 42.07H52.46Q52.17 42.07 52.17 42.4V45.08Q52.17 45.41 52.46 45.33Q53.89 45.15 56.09 45.15Q62.4 45.15 65.85 47.9Q69.29 50.65 69.29 55.42Q69.29 59.12 67 61.87Q64.71 64.62 60.64 65.91Q59.83 66.17 59.08 65.71Q58.33 65.25 58.07 64.4L58 64.26Q57.74 63.49 58.16 62.74Q58.58 61.98 59.39 61.69Q61.85 60.74 63.24 59.09Q64.64 57.44 64.64 55.42Q64.64 52.23 62.22 50.69Q62 50.58 61.85 50.83Q59.28 57.33 54.9 60.96Q50.52 64.59 45.82 64.59Z"
+
+KEY_TOP = "#9B8CFF"
+KEY_BOTTOM = "#6A5CFF"
+
+
+# (path, fill, stroke, strokeWidth, alpha)。fill が "KEY" ならキーのグラデーション
 def foreground():
-    p = []
-    # 影（ふんわり）
-    p.append((ellipse(54, 82, 20, 3.2), "#E8B9B0", None, 0, 0.55))
-    # 体：丸い四角（クリーム色）
-    p.append((rrect(30, 32, 48, 48, 15), "#FFFBF5", OUTLINE, 2.4, 1))
-    # 頭のぴょこっとした毛（アホ毛）
-    p.append(("M52,32 C51,26 55,23 58,25 C55,25 54,28 55,32", "#FFFBF5", OUTLINE, 2.0, 1))
-    # キー3つ（パステル）
-    p.append((rrect(36, 66, 11, 8, 2.8), "#FFC4D3", OUTLINE, 1.5, 1))
-    p.append((rrect(48.5, 66, 11, 8, 2.8), "#BDEBD6", OUTLINE, 1.5, 1))
-    p.append((rrect(61, 66, 11, 8, 2.8), "#BFDDFF", OUTLINE, 1.5, 1))
-    # ほっぺ
-    p.append((ellipse(38.5, 58, 4.2, 2.5), "#FF9FB2", None, 0, 0.6))
-    p.append((ellipse(69.5, 58, 4.2, 2.5), "#FF9FB2", None, 0, 0.6))
-    # 目（大きめ・縦長）
-    p.append((ellipse(45, 50, 4.4, 5.8), "#4A3633", None, 0, 1))
-    p.append((ellipse(63, 50, 4.4, 5.8), "#4A3633", None, 0, 1))
-    # 瞳の下の明るい色
-    p.append((ellipse(45, 53, 2.8, 2.2), "#8C6A9E", None, 0, 0.85))
-    p.append((ellipse(63, 53, 2.8, 2.2), "#8C6A9E", None, 0, 0.85))
-    # ハイライト
-    p.append((circle(46.6, 47.6, 1.9), "#FFFFFF", None, 0, 1))
-    p.append((circle(64.6, 47.6, 1.9), "#FFFFFF", None, 0, 1))
-    p.append((circle(43.6, 53.2, 0.9), "#FFFFFF", None, 0, 1))
-    p.append((circle(61.6, 53.2, 0.9), "#FFFFFF", None, 0, 1))
-    # 口（にっこり）
-    p.append(("M50.6,58.4 Q54,62 57.4,58.4", None, OUTLINE, 1.6, 1))
-    # きらきら
-    p.append((star(80, 30, 5), "#FFD66B", None, 0, 1))
-    p.append((star(26, 40, 3), "#FFC4D3", None, 0, 1))
-    return p
+    return [
+        (rrect(22, 29, 64, 58, 17), "#C9BEFF", None, 0, 1),   # キーの影（厚み）
+        (rrect(22, 21, 64, 58, 17), "KEY", None, 0, 1),       # キーの上面
+        (rrect(31, 28, 46, 38, 12), "#FFFFFF", None, 0, 0.22),  # 上面のくぼみ（光）
+        (GLYPH_A, "#FFFFFF", None, 0, 1),
+    ]
 
 
 def monochrome():
-    """テーマアイコン用（1色）。体の形と顔だけ。"""
-    p = []
-    p.append((rrect(30, 32, 48, 48, 15), None, "#000000", 2.6, 1))
-    p.append((ellipse(45, 50, 4.4, 5.8), "#000000", None, 0, 1))
-    p.append((ellipse(63, 50, 4.4, 5.8), "#000000", None, 0, 1))
-    p.append(("M50.6,58.4 Q54,62 57.4,58.4", None, "#000000", 1.8, 1))
-    p.append((rrect(36, 66, 11, 8, 2.8), None, "#000000", 1.6, 1))
-    p.append((rrect(48.5, 66, 11, 8, 2.8), None, "#000000", 1.6, 1))
-    p.append((rrect(61, 66, 11, 8, 2.8), None, "#000000", 1.6, 1))
-    return p
+    """テーマアイコン用（1色）。キーの形と「あ」。"""
+    return [
+        (rrect(22, 21, 64, 58, 17), None, "#000000", 3, 1),
+        (GLYPH_A, "#000000", None, 0, 1),
+    ]
 
 
-BG_TOP = "#FFE3EC"
-BG_BOTTOM = "#E6E0FF"
+BG_TOP = "#F6F3FF"
+BG_BOTTOM = "#ECE7FF"
 
 
 def vector_xml(paths, background=False):
@@ -101,11 +80,17 @@ def vector_xml(paths, background=False):
                   '            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108"',
                   f'                android:startColor="{BG_TOP}" android:endColor="{BG_BOTTOM}" />',
                   '        </aapt:attr>',
-                  '    </path>',
-                  # 背景の水玉
-                  f'    <path android:fillColor="#FFFFFF" android:fillAlpha="0.45" android:pathData="{circle(20, 86, 9)} {circle(90, 18, 7)} {circle(92, 80, 4)}" />']
+                  '    </path>']
     for d, fill, stroke, sw, alpha in paths:
         attrs = [f'android:pathData="{d}"']
+        if fill == "KEY":
+            lines.append("    <path " + attrs[0] + ">")
+            lines += ['        <aapt:attr name="android:fillColor">',
+                      '            <gradient android:type="linear" android:startX="0" android:startY="21" android:endX="0" android:endY="79"',
+                      f'                android:startColor="{KEY_TOP}" android:endColor="{KEY_BOTTOM}" />',
+                      '        </aapt:attr>',
+                      '    </path>']
+            continue
         if fill:
             attrs.append(f'android:fillColor="{fill}"')
             if alpha < 1:
@@ -122,11 +107,12 @@ def svg(paths):
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">',
            '<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
            f'<stop offset="0" stop-color="{BG_TOP}"/><stop offset="1" stop-color="{BG_BOTTOM}"/></linearGradient>'
+           '<linearGradient id="key" x1="0" y1="0" x2="0" y2="1">'
+           f'<stop offset="0" stop-color="{KEY_TOP}"/><stop offset="1" stop-color="{KEY_BOTTOM}"/></linearGradient>'
            '<clipPath id="c"><circle cx="54" cy="54" r="54"/></clipPath></defs>',
-           '<g clip-path="url(#c)"><rect width="108" height="108" fill="url(#bg)"/>',
-           f'<path d="{circle(20, 86, 9)} {circle(90, 18, 7)} {circle(92, 80, 4)}" fill="#fff" fill-opacity="0.45"/>']
+           '<g clip-path="url(#c)"><rect width="108" height="108" fill="url(#bg)"/>']
     for d, fill, stroke, sw, alpha in paths:
-        a = f'fill="{fill or "none"}"'
+        a = f'fill="{"url(#key)" if fill == "KEY" else (fill or "none")}"'
         if fill and alpha < 1:
             a += f' fill-opacity="{alpha}"'
         if stroke:
