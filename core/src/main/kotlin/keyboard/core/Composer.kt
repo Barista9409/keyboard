@@ -135,6 +135,12 @@ class Composer {
         return s
     }
 
+    /** 読みを丸ごと入れ直す（確定の取り消しで、確定前の読みに戻すとき）。 */
+    fun set(reading: String) {
+        clear()
+        insert(reading)
+    }
+
     fun clear() {
         buf.setLength(0)
         cursor = 0

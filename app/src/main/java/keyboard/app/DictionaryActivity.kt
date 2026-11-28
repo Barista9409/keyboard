@@ -121,7 +121,14 @@ class DictionaryActivity : Activity() {
 
         setContentView(col)
         countText.text = "読み込み中…"
-        Engine.whenUserDictionaryReady { if (!isFinishing) selectGroup(group) }
+        // キーボードの「記号」長押しから：選んだ文字を入れた登録画面を開く
+        val prefill = intent.getStringExtra(EXTRA_WORD)
+        Engine.whenUserDictionaryReady {
+            if (isFinishing) return@whenUserDictionaryReady
+            if (prefill != null) group = DictGroup.NORMAL
+            selectGroup(group)
+            if (prefill != null) editDialog(null, prefill)
+        }
     }
 
     /** 辞書の読み込みが終わってから操作する（終わる前の変更は消えてしまうため）。 */
@@ -168,7 +175,7 @@ class DictionaryActivity : Activity() {
 
     // ---- 追加・編集 ----
 
-    private fun editDialog(e: DictEntry?) {
+    private fun editDialog(e: DictEntry?, prefill: String? = null) {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (20 * dp).toInt()
@@ -176,7 +183,7 @@ class DictionaryActivity : Activity() {
         }
         val word = EditText(this).apply {
             hint = if (group == DictGroup.KAOMOJI) "顔文字" else "単語"
-            setText(e?.word.orEmpty())
+            setText(e?.word ?: prefill.orEmpty())
             isEnabled = e == null // 表記は登録するときだけ
         }
         val readings = EditText(this).apply {
@@ -333,6 +340,9 @@ class DictionaryActivity : Activity() {
     }
 
     companion object {
+        /** 登録する単語（キーボードから開いたとき）。 */
+        const val EXTRA_WORD = "keyboard.app.extra.WORD"
+
         private const val REQUEST_FILE = 1
     }
 

@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, NEXT, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -29,6 +29,36 @@ class CandidateEngine(
 
     /** 記号の変換（読み → 記号）。「、」→ 、，・、「かっこ」→ （）「」… */
     var symbols: Map<String, List<String>> = emptyMap()
+
+    /** 次の言葉の予測（確定したあとに出す）。 */
+    val next = NextWord()
+
+    /** 確定したあとに出す「次の言葉」の候補。予測変換がオフなら出さない。 */
+    fun nextCandidates(prev: String): List<Candidate> =
+        if (!predictionEnabled) emptyList()
+        else next.predict(prev, learningEnabled).map { Candidate(it, 0, Candidate.Kind.NEXT) }
+
+    /** 続けて確定した言葉を覚える（次の言葉の予測に使う）。 */
+    fun learnNext(prev: String, surface: String) {
+        if (learningEnabled) next.record(prev, surface)
+    }
+
+    /**
+     * 最初の文節の読みの長さ。文全体の変換を語に分け、
+     * 漢字やカタカナのない短い語（は・に・です など）は前の語にくっつける（今日｜は → 今日は）。
+     */
+    fun firstSegmentLength(input: String): Int {
+        val path = converter?.bestPath(input).orEmpty()
+        if (path.isEmpty()) return input.length
+        var len = path[0].reading.length
+        for (w in path.drop(1)) {
+            if (!isFunctionWord(w)) break
+            len += w.reading.length
+        }
+        return len.coerceIn(1, input.length)
+    }
+
+    private fun isFunctionWord(w: Word): Boolean = w.surface == w.reading && w.reading in FUNCTION_WORDS
 
     /** 絵文字の変換（読み → 絵文字）。 */
     var emoji: Map<String, List<String>> = emptyMap()
@@ -130,7 +160,7 @@ class CandidateEngine(
 
         // 7. 前の部分だけの変換（文全体の変換の最初の語の長さから順に）
         if (conv != null && n > 1) {
-            val firstLen = best.firstOrNull()?.reading?.length ?: n
+            val firstLen = firstSegmentLength(input)
             val lengths = (listOf(firstLen) + (minOf(n - 1, Converter.MAX_WORD_LENGTH) downTo 1)).distinct().filter { it in 1 until n }
             var count = 0
             for (len in lengths) {
@@ -181,7 +211,7 @@ class CandidateEngine(
         when (c.kind) {
             Candidate.Kind.KAOMOJI -> userDictionary.used(c.surface, DictGroup.KAOMOJI)
             // 日付は毎日変わるので覚えない。絵文字も読みが広いので覚えない
-            Candidate.Kind.DATE, Candidate.Kind.EMOJI -> Unit
+            Candidate.Kind.DATE, Candidate.Kind.EMOJI, Candidate.Kind.NEXT -> Unit
             Candidate.Kind.HIRAGANA, Candidate.Kind.KATAKANA ->
                 history.record(Word(input.substring(0, c.readingLength), c.surface, Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 5000))
             else -> {
@@ -199,6 +229,14 @@ class CandidateEngine(
 
     companion object {
         private const val PREDICT_LIMIT = 10
+
+        /** 前の語にくっつけて1つの文節にする語（助詞・助動詞など）。 */
+        private val FUNCTION_WORDS = (
+            "は が を に で と も の へ や か ね よ な わ ぞ さ から まで より って けど けれど だけ しか など ほど くらい ぐらい " +
+                "ので のに ても でも ては では には とは へは からは までは にも でも とも のは のが のを のも " +
+                "だ です でした でしょう ます まし ませ ません た て ない なかっ たい たく れる られる せる させる う よう " +
+                "ば だろう らしい みたい"
+            ).split(' ').filter { it.isNotEmpty() }.toSet()
 
         /** 顔文字を何個目の候補の後ろに出すか、そこに何個出すか。 */
         private const val KAOMOJI_AFTER = 3

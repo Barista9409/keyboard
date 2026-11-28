@@ -30,10 +30,11 @@ object Engine {
     private const val EN_ASSET = "en_words.tsv"
     private const val SYMBOL_ASSET = "symbol.tsv"
     private const val EN_HISTORY_FILE = "en_history.tsv"
+    private const val NEXT_FILE = "next_words.tsv"
     private const val EMOJI_ASSET = "emoji.tsv"
 
     /** Android の標準バックアップに入れるファイル。 */
-    val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE)
+    val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE, NEXT_FILE)
 
     /** 絵文字（パネルのグループ）。読み込む前は空。 */
     @Volatile
@@ -63,6 +64,7 @@ object Engine {
         app = context.applicationContext
         try {
             readFile(HISTORY_FILE)?.let { history.load(it) }
+            readFile(NEXT_FILE)?.let { engine.next.load(it) }
         } catch (e: Exception) {
             CrashLog.note(app, "学習データを読めません", e)
         }
@@ -206,6 +208,7 @@ object Engine {
             if (userDictionaryReady) writeFile(USER_FILE, dictionary.serialize())
             writeFile(HISTORY_FILE, history.serialize())
             writeFile(EN_HISTORY_FILE, english.serializeLearned())
+            writeFile(NEXT_FILE, engine.next.serialize())
         } catch (e: Exception) {
             Log.e(TAG, "保存できません", e)
         }
@@ -227,6 +230,7 @@ object Engine {
             .put("settings", Prefs.exportAll(context))
             .put("history", history.serialize())
             .put("englishHistory", english.serializeLearned())
+            .put("nextWords", engine.next.serialize())
         if (userDictionaryReady) o.put("userDictionary", dictionary.serialize())
         return o.toString(1)
     }
@@ -246,6 +250,7 @@ object Engine {
             history.load(o.getString("history"))
             done += "変換の学習"
         }
+        if (o.has("nextWords")) engine.next.load(o.getString("nextWords"))
         if (o.has("englishHistory")) {
             english.loadLearned(o.getString("englishHistory"))
             done += "英語の学習"
@@ -256,6 +261,7 @@ object Engine {
 
     fun resetHistory() {
         history.clear()
+        engine.next.clear()
         english.clearLearned()
         if (userDictionaryReady) dictionary.resetCounts()
         saveNow()

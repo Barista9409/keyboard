@@ -1,6 +1,7 @@
 package keyboard.app
 
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.res.Configuration
 import android.text.SpannableString
 import android.text.Spanned
@@ -58,6 +59,16 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 未確定文字列がアプリの入力欄のどこから始まっているか（不明なら -1）。 */
     private var composingStart = -1
+
+    /** 直前に確定した表記と読み（すぐ ⌫ を押すと、読みに戻して変換し直せる）。 */
+    private var lastCommit: Pair<String, String>? = null
+
+    /** 直前に確定した言葉（次の言葉の予測と、続けて確定した組み合わせの学習に使う）。 */
+    private var prevWord: String? = null
+
+    /** 確定したあとのカーソル位置。ここから動いたら（入力欄をタップしたなど）、取り消しと次の言葉をやめる。 */
+    private var afterCommitAt = -1
+    private var afterCommitPending = false
 
     private val engine get() = Engine.engine
 
@@ -169,6 +180,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             mode = initialMode(info)
         }
         en.setLength(0)
+        forgetCommit()
         keyboardView?.cancel()
         applySettings()
     }
@@ -244,7 +256,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (composer.isEmpty && en.isEmpty()) return
+        if (composer.isEmpty && en.isEmpty()) {
+            // 確定した直後の位置を覚え、そこから動いたら「次の言葉」と取り消しをやめる
+            if (afterCommitPending) {
+                afterCommitPending = false
+                afterCommitAt = newSelStart
+            } else if (afterCommitAt >= 0 && (newSelStart != afterCommitAt || newSelEnd != newSelStart)) {
+                forgetCommit()
+                if (candidates.isNotEmpty()) {
+                    clearCandidates()
+                    refresh()
+                }
+            }
+            return
+        }
         if (candidatesStart >= 0) composingStart = candidatesStart
         // 入力欄をタップするなどしてカーソルが未確定文字列の外に出たら、そのまま確定する
         val outside = candidatesStart < 0 || newSelStart != newSelEnd ||
@@ -264,6 +289,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     override fun onKana(spec: KeySpec.Kana, direction: Flick) {
         // 候補を選んだ後に続けて打ったら、選んだ候補で確定してから入力する
         if (selected >= 0) commitCandidate(selected)
+        lastCommit = null
+        if (composer.isEmpty) dropNext()
         composer.flick(spec.key, direction, inputMode, SystemClock.uptimeMillis())
         textChanged()
     }
@@ -273,6 +300,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val c = spec.charFor(direction)
         val text = if (spec.letter && direction == Flick.CENTER) shift.apply(c) else c
         if (spec.letter) shift.afterInput()
+        if (composer.isEmpty && en.isEmpty()) {
+            dropNext()
+            forgetCommit()
+        }
         if (mode == Mode.ALPHA && Prefs.prediction(this) && !isPassword && EnglishEngine.isWordChar(text)) {
             en.append(text)
             englishChanged()
@@ -315,6 +346,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onItem(panel: ItemPanel, item: String) {
         commitPending()
+        dropNext()
+        forgetCommit()
         currentInputConnection?.commitText(item, 1)
         if (panel === kaomojiPanel) {
             if (Prefs.learning(this)) Engine.dictionary.used(item, DictGroup.KAOMOJI)
@@ -345,6 +378,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onAction(action: Action) {
         val ic = currentInputConnection ?: return
+        // 「次の言葉」の候補を出しているときに、⌫ 以外を押したら候補を消す
+        if (action != Action.BACKSPACE && composer.isEmpty && en.isEmpty() && candidates.isNotEmpty()) {
+            dropNext()
+            forgetCommit()
+        }
         when (action) {
             Action.BACKSPACE -> when {
                 en.isNotEmpty() -> {
@@ -353,7 +391,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 }
                 selected >= 0 -> unselect() // 候補を選んでいたら、まず選ぶ前に戻す
                 composer.backspace() -> textChanged()
-                else -> sendKey(KeyEvent.KEYCODE_DEL)
+                undoCommit() -> Unit
+                else -> {
+                    dropNext()
+                    forgetCommit()
+                    sendKey(KeyEvent.KEYCODE_DEL)
+                }
             }
             Action.LEFT -> if (!resizeSegment(-1)) {
                 commitEnglishRaw()
@@ -411,6 +454,85 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         }
     }
 
+    // ---- 確定の取り消し・次の言葉 ----
+
+    /** 「あA」の長押し：配置を切り替える（たて：全幅 → 右手用 → 左手用、よこ：分割・右手用 → 分割・左手用 → 中央）。 */
+    private fun cycleLayout() {
+        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val name = if (land) {
+            val next = when (Prefs.landscapeLayout(this)) {
+                LandscapeLayout.SPLIT_RIGHT -> LandscapeLayout.SPLIT_LEFT
+                LandscapeLayout.SPLIT_LEFT -> LandscapeLayout.CENTER
+                LandscapeLayout.CENTER -> LandscapeLayout.SPLIT_RIGHT
+            }
+            Prefs.setLandscapeLayout(this, next)
+            when (next) {
+                LandscapeLayout.SPLIT_RIGHT -> "分割・右手用"
+                LandscapeLayout.SPLIT_LEFT -> "分割・左手用"
+                LandscapeLayout.CENTER -> "まとめて中央"
+            }
+        } else {
+            val next = when (Prefs.oneHand(this)) {
+                OneHand.FULL -> OneHand.RIGHT
+                OneHand.RIGHT -> OneHand.LEFT
+                OneHand.LEFT -> OneHand.FULL
+            }
+            Prefs.setOneHand(this, next)
+            when (next) {
+                OneHand.FULL -> "全幅"
+                OneHand.RIGHT -> "右手用"
+                OneHand.LEFT -> "左手用"
+            }
+        }
+        Toast.makeText(this, "配置：$name", Toast.LENGTH_SHORT).show()
+    }
+
+    /** 「記号」の長押し：入力欄で選んだ文字を辞書に登録する（辞書の画面を開く）。 */
+    private fun registerSelectedWord() {
+        val word = currentInputConnection?.getSelectedText(0)?.toString()?.trim().orEmpty()
+        if (word.isEmpty() || word.length > 50) {
+            Toast.makeText(this, "登録したい文字を選んでから「記号」を長押ししてください", Toast.LENGTH_LONG).show()
+            return
+        }
+        runCatching {
+            startActivity(Intent(this, DictionaryActivity::class.java)
+                .putExtra(DictionaryActivity.EXTRA_WORD, word)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    /** 確定した直後の ⌫：確定した表記を消して、読みに戻す（変換し直せる）。 */
+    private fun undoCommit(): Boolean {
+        val (surface, reading) = lastCommit ?: return false
+        val ic = currentInputConnection ?: return false
+        lastCommit = null
+        if (ic.getTextBeforeCursor(surface.length, 0)?.toString() != surface) return false
+        ic.deleteSurroundingText(surface.length, 0)
+        prevWord = null
+        afterCommitAt = -1
+        composer.set(reading)
+        textChanged()
+        return true
+    }
+
+    /** 確定したあと：次の言葉の候補を出す。 */
+    private fun showNext(prev: String) {
+        candidates = if (isPassword) emptyList() else engine.nextCandidates(prev)
+        selected = -1
+        expanded = false
+    }
+
+    private fun dropNext() {
+        if (composer.isEmpty && en.isEmpty() && candidates.isNotEmpty()) clearCandidates()
+    }
+
+    private fun forgetCommit() {
+        lastCommit = null
+        prevWord = null
+        afterCommitAt = -1
+        afterCommitPending = false
+    }
+
     /** 空白キーを横になぞった：カーソルを1文字動かす。 */
     override fun onCursor(right: Boolean) {
         commitEnglishRaw()
@@ -427,7 +549,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         if (selected < 0 || en.isNotEmpty() || composer.isEmpty) return false
         val c = candidates.getOrNull(selected) ?: return false
         val n = composer.text.length
-        val len = (c.readingLength + delta).coerceIn(1, n)
+        val len = if (delta < 0 && c.readingLength >= n) {
+            // 文全体を選んでいるときの最初の ←：最初の文節まで縮める
+            engine.firstSegmentLength(composer.text).takeIf { it < n } ?: (n - 1)
+        } else {
+            c.readingLength + delta
+        }.coerceIn(1, n)
         if (len != c.readingLength) {
             candidates = engine.segmentCandidates(composer.text, len)
             selected = 0
@@ -437,6 +564,17 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     }
 
     override fun onLongPress(action: Action): Boolean {
+        when (action) {
+            Action.MODE -> {
+                cycleLayout()
+                return true
+            }
+            Action.SYMBOL -> if (composer.isEmpty && en.isEmpty()) {
+                registerSelectedWord()
+                return true
+            }
+            else -> Unit
+        }
         // 小゛゜の長押し：トグルを逆順に戻す（う → い → あ）
         if (action == Action.FACE_MOD && !composer.isEmpty) {
             if (selected >= 0) unselect()
@@ -498,6 +636,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             return
         }
         val input = composer.text
+        val start = composingStart
         if (c.kind == Candidate.Kind.SYMBOL && c.surface.length == 2 && c.surface[0] in OPEN_BRACKETS) {
             // 括弧の組は、カーソルを内側に置く（「|」）
             ic.commitText(c.surface.substring(0, 1), 1)
@@ -507,20 +646,38 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         }
         if (!isPassword) {
             engine.learn(input, c)
+            prevWord?.let { engine.learnNext(it, c.surface) }
             Engine.saveSoon()
         }
         composingStart = -1
         composer.consume(c.readingLength)
         expanded = false
-        textChanged()
+        prevWord = c.surface
+        if (composer.isEmpty) {
+            // 全部確定した：⌫ で取り消せるようにし、次の言葉の候補を出す
+            lastCommit = if (c.kind == Candidate.Kind.NEXT) null else c.surface to input.substring(0, c.readingLength)
+            // 確定したあとのカーソル位置（括弧の組は内側）。わからなければ次の通知の位置を使う
+            val bracket = c.kind == Candidate.Kind.SYMBOL && c.surface.length == 2 && c.surface[0] in OPEN_BRACKETS
+            val end = if (bracket) 1 else c.surface.length
+            afterCommitAt = if (start >= 0 && c.kind != Candidate.Kind.NEXT) start + end else -1
+            afterCommitPending = afterCommitAt < 0
+            showNext(c.surface)
+            updateComposing()
+        } else {
+            lastCommit = null
+            textChanged()
+        }
     }
 
     /** 入力したまま（ひらがなで）確定する。 */
     private fun commitRaw() {
         if (composer.isEmpty) return
-        currentInputConnection?.commitText(composer.commit(), 1)
+        val raw = composer.commit()
+        currentInputConnection?.commitText(raw, 1)
         composingStart = -1
         clearCandidates()
+        lastCommit = null
+        prevWord = raw
         refresh()
     }
 
