@@ -336,13 +336,18 @@ class Updater private constructor(private val app: Context) {
 
         /** 12時間ごと・Wi-Fi のときに確認する（何度呼んでもよい）。 */
         fun schedule(ctx: Context) {
-            val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-            if (js.getPendingJob(JOB_ID) != null) return
-            val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJobService::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
-                .setPeriodic(TimeUnit.HOURS.toMillis(12))
-                .build()
-            js.schedule(job)
+            // 予約できなくてもアプリは動くようにする（ネットワーク条件には ACCESS_NETWORK_STATE が必要）
+            try {
+                val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+                if (js.getPendingJob(JOB_ID) != null) return
+                val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJobService::class.java))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                    .setPeriodic(TimeUnit.HOURS.toMillis(12))
+                    .build()
+                js.schedule(job)
+            } catch (e: Exception) {
+                CrashLog.note(ctx, "自動更新の予約に失敗", e)
+            }
         }
     }
 }

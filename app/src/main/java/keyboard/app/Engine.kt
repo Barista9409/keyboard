@@ -47,10 +47,14 @@ object Engine {
         try {
             dictionary.loadBuiltinKaomoji(app.assets.open(KAOMOJI_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
         } catch (e: Exception) {
-            Log.w(TAG, "kaomoji.tsv を読めません", e)
+            CrashLog.note(app, "顔文字の辞書を読めません", e)
         }
-        readFile(USER_FILE)?.let { dictionary.loadUserData(it) }
-        readFile(HISTORY_FILE)?.let { history.load(it) }
+        try {
+            readFile(USER_FILE)?.let { dictionary.loadUserData(it) }
+            readFile(HISTORY_FILE)?.let { history.load(it) }
+        } catch (e: Exception) {
+            CrashLog.note(app, "辞書・学習データを読めません", e)
+        }
         engine.userDictionaryChanged()
         Thread({ loadSystemDictionary() }, "dict-loader").start()
     }
@@ -65,8 +69,8 @@ object Engine {
                 engine.system = dict
                 systemReady = true
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "辞書を読めません", e)
+        } catch (e: Throwable) {
+            CrashLog.note(app, "漢字変換の辞書を読めません", e)
         }
     }
 

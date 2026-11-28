@@ -105,6 +105,7 @@ class SettingsActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         showNotesOnceAfterUpdate()
+        showCrashLog()
     }
 
     override fun onStart() {
@@ -204,6 +205,30 @@ class SettingsActivity : Activity() {
             .setTitle("ライセンス")
             .setView(ScrollView(this).apply { addView(tv) })
             .setPositiveButton("閉じる", null)
+            .show()
+    }
+
+    /** 前回落ちたときの記録があれば見せる（コピーして送れる）。 */
+    private fun showCrashLog() {
+        val log = CrashLog.read(this) ?: return
+        val tv = TextView(this).apply {
+            text = log
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            val p = (16 * dp).toInt()
+            setPadding(p, p, p, p)
+            setTextIsSelectable(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("前回のエラーの記録")
+            .setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("コピーして消す") { _, _ ->
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("エラーの記録", log))
+                CrashLog.clear(this)
+                android.widget.Toast.makeText(this, "コピーしました。Claude に貼り付けて送ってください", android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("消す") { _, _ -> CrashLog.clear(this) }
+            .setNeutralButton("閉じる", null)
             .show()
     }
 

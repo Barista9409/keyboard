@@ -131,10 +131,13 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     // ---- サイズ ----
 
     private fun screenSize(): Pair<Int, Int> {
-        val wm = context.getSystemService(WindowManager::class.java)
-            ?: return resources.displayMetrics.let { it.widthPixels to it.heightPixels }
-        val b = wm.maximumWindowMetrics.bounds
-        return b.width() to b.height()
+        val fallback = resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        return try {
+            val b = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds ?: return fallback
+            b.width() to b.height()
+        } catch (_: Exception) {
+            fallback
+        }
     }
 
     private val isLandscape: Boolean
