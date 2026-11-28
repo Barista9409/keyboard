@@ -7,11 +7,13 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
-import android.widget.FrameLayout
-import android.widget.GridLayout
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AbsListView
+import android.widget.BaseAdapter
+import android.widget.GridView
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 
 /**
@@ -40,8 +42,8 @@ class ItemPanel(
 
     private val dp = resources.displayMetrics.density
     private val tabs = LinearLayout(context).apply { orientation = HORIZONTAL }
-    private val grid = GridLayout(context)
-    private val gridScroll = ScrollView(context)
+    private val grid = GridView(context)
+    private var items: List<String> = emptyList()
     private val backButton: TextView
     private var categories: List<Pair<String, List<String>>> = emptyList()
     private var selected = 0
@@ -67,9 +69,29 @@ class ItemPanel(
         set(value) {
             if (field != value) {
                 field = value
-                showCategory()
+                grid.numColumns = value
             }
         }
+
+    /** 見えている分だけ部品を作る（何千件あっても重くならないように）。 */
+    private val adapter = object : BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int) = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val v = (convertView as? TextView) ?: TextView(context).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, itemTextSp)
+                setTextColor(Theme.text)
+                background = keyBackground(Theme.charKey)
+                layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, (44 * dp).toInt())
+            }
+            v.text = items[position]
+            return v
+        }
+    }
 
     init {
         orientation = VERTICAL
@@ -80,8 +102,23 @@ class ItemPanel(
             addView(tabs)
         }, LayoutParams(LayoutParams.MATCH_PARENT, (40 * dp).toInt()))
 
-        gridScroll.addView(grid, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        addView(gridScroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        grid.numColumns = columns
+        val m = (2 * dp).toInt()
+        grid.horizontalSpacing = m * 2
+        grid.verticalSpacing = m * 2
+        grid.setPadding(m, m, m, m)
+        grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, v, pos, _ ->
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            listener.onItem(this, items[pos])
+        }
+        grid.setOnItemLongClickListener { _, v, pos, _ ->
+            val done = listener.onItemLongPress(this, items[pos])
+            if (done) v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            done
+        }
+        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         val bottom = LinearLayout(context).apply { orientation = HORIZONTAL }
         backButton = funcButton(backLabel) { listener.onAction(Action.NUM_BACK) }
@@ -118,45 +155,15 @@ class ItemPanel(
                 setOnClickListener {
                     selected = i
                     refresh()
-                    gridScroll.scrollTo(0, 0)
+                    grid.setSelection(0)
                 }
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
     }
 
     private fun showCategory() {
-        grid.removeAllViews()
-        grid.columnCount = columns
-        val items = categories.getOrNull(selected)?.second.orEmpty()
-        val cellH = (44 * dp).toInt()
-        for (s in items) {
-            grid.addView(TextView(context).apply {
-                text = s
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, itemTextSp)
-                setTextColor(Theme.text)
-                background = keyBackground(Theme.charKey)
-                setOnClickListener {
-                    it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    listener.onItem(this@ItemPanel, s)
-                }
-                setOnLongClickListener {
-                    val done = listener.onItemLongPress(this@ItemPanel, s)
-                    if (done) it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    done
-                }
-            }, GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED),
-                GridLayout.spec(GridLayout.UNDEFINED, 1f),
-            ).apply {
-                width = 0
-                height = cellH
-                val m = (2 * dp).toInt()
-                setMargins(m, m, m, m)
-            })
-        }
+        items = categories.getOrNull(selected)?.second.orEmpty()
+        adapter.notifyDataSetChanged()
     }
 
     private fun keyBackground(color: Int) = GradientDrawable().apply {

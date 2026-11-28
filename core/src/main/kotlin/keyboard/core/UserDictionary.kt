@@ -113,22 +113,25 @@ class UserDictionary {
     fun find(word: String, group: DictGroup): DictEntry? = entries.firstOrNull { it.word == word && it.group == group }
 
     /**
-     * 一括取り込み。1行1件で「表記<TAB>読み（スペース区切り）」か「表記」だけ。
-     * 既にある項目は読みを足すだけ。取り込んだ件数を返す。
+     * 一括取り込み。1行1件で「表記<TAB>読み（スペース区切り）<TAB>カテゴリ」。読み・カテゴリは省略できる。
+     * 「#」で始まる行は読み飛ばす。既にある項目は読みを足すだけ。取り込んだ件数を返す。
      */
     fun import(text: String, group: DictGroup, category: String = ""): Int {
+        val index = HashMap<String, DictEntry>()
+        entries.filter { it.group == group }.forEach { index[it.word] = it }
         var n = 0
         for (line in text.lineSequence()) {
-            if (line.isBlank()) continue
+            if (line.isBlank() || line.startsWith("#")) continue
             val parts = line.split('\t')
             val word = parts[0].trim()
             if (word.isEmpty()) continue
             val readings = parts.getOrNull(1)?.split(' ', '　')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-            val existing = find(word, group)
+            val cat = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() } ?: category
+            val existing = index[word]
             if (existing != null) {
                 existing.readings = (existing.readings + readings).distinct()
             } else {
-                add(word, readings, group, category)
+                index[word] = add(word, readings, group, cat)
             }
             n++
         }

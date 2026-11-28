@@ -105,7 +105,8 @@ class DictionaryActivity : Activity() {
 
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         buttons.addView(Button(this).apply { text = "＋ 追加"; setOnClickListener { editDialog(null) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "一括取り込み"; setOnClickListener { importDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "貼り付け"; setOnClickListener { importDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "ファイル"; setOnClickListener { pickFile() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         buttons.addView(Button(this).apply { text = "書き出し"; setOnClickListener { export() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         col.addView(buttons)
 
@@ -256,7 +257,7 @@ class DictionaryActivity : Activity() {
             val p = (20 * dp).toInt()
             setPadding(p, (8 * dp).toInt(), p, 0)
             addView(TextView(this@DictionaryActivity).apply {
-                text = "1行に1件。「表記<タブ>読み（スペース区切り）」か「表記」だけ（読みがなければパネル専用）。すでにある項目には読みを足します。"
+                text = "1行に1件。「表記<タブ>読み（スペース区切り）<タブ>カテゴリ」。読み・カテゴリは省略できます（読みがなければパネル専用）。すでにある項目には読みを足します。"
             })
             addView(input)
         }
@@ -272,12 +273,49 @@ class DictionaryActivity : Activity() {
             .show()
     }
 
+    /** ファイルから取り込む（ダウンロードした .txt / .tsv を選ぶ）。 */
+    private fun pickFile() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/*", "application/octet-stream"))
+        }, REQUEST_FILE)
+    }
+
+    @Deprecated("Activity の古い API だが、追加のライブラリなしで使えるのでこれを使う")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_FILE || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val text = try {
+            contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty().removePrefix("\uFEFF")
+        } catch (e: Exception) {
+            toast("ファイルを読めません: ${e.message}")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ファイルから取り込み（${group.label}）")
+            .setMessage("${text.lineSequence().count { it.isNotBlank() && !it.startsWith("#") }} 行を「${group.label}」に取り込みます。すでにある項目には読みを足します。")
+            .setNegativeButton("やめる", null)
+            .setPositiveButton("取り込む") { _, _ ->
+                val n = dict.import(text, group, if (group == DictGroup.KAOMOJI) category ?: "" else "")
+                changed()
+                selectGroup(group) // カテゴリが増えたかもしれないので作り直す
+                toast("$n 件取り込みました")
+            }
+            .show()
+    }
+
     private fun export() {
         val text = dict.export(group)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }, "${group.label}の書き出し"))
+    }
+
+    companion object {
+        private const val REQUEST_FILE = 1
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
