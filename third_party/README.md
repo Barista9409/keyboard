@@ -6,5 +6,8 @@
 | `wavebeem-kaomoji/` | https://github.com/wavebeem/kaomoji `src/_data/kaomoji.json` (6be34ca) | MIT（`LICENSE.md`） |
 | `netromdk-kaomojidict/` | https://github.com/netromdk/kaomojidict `kaomoji.json` (master) | MIT（`LICENSE`） |
 
-これらは `tools/build_kaomoji_dict.py` で `data/dictionary/kaomoji.tsv` にまとめる。
+| `tosainu-cute-aa/` | https://gist.github.com/Tosainu/47ed11f068f942026494 `cute_AA.txt` (801f555) | 記載なし |
+| `mplus-rounded-1c/` | https://github.com/google/fonts `ofl/mplusrounded1c`（アイコンの「あ」の字形に使用。著作権表示はフォントの name テーブルから） | SIL OFL 1.1（`OFL.txt`） |
+
+顔文字データは `tools/build_kaomoji_dict.py` で `data/dictionary/kaomoji.tsv` にまとめる。
 アプリには各ライセンス文を表示する画面を入れること。
