@@ -435,6 +435,10 @@ class SettingsActivity : Activity() {
         showMenuUpdate(updater.state)
     }
 
+    /** 行のタイトルの文字。 */
+    private fun findTitleText(row: View): TextView? =
+        ((row as? LinearLayout)?.getChildAt(0) as? LinearLayout)?.getChildAt(0) as? TextView
+
     /** メニューのいちばん上：使える状態なら ✓ だけ、まだなら次にすることを1行で。 */
     private fun readyRow(): View {
         val imm = getSystemService(InputMethodManager::class.java)
@@ -442,7 +446,9 @@ class SettingsActivity : Activity() {
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
         return when {
             enabled && current.startsWith("$packageName/") ->
-                rowText("✓ もじもじを使っています", 15f, ACCENT).apply { setPadding(pad, pad, pad, pad) }
+                row("✓ もじもじを使っています", "タップで画面キーボードの設定（ほかのキーボードのオン・オフ）", chevron()) {
+                    startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                }.also { findTitleText(it)?.setTextColor(ACCENT) }
             enabled -> linkRow("もじもじに切り替える", "使うキーボードに選んでください") {
                 imm?.showInputMethodPicker()
             }
