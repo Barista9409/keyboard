@@ -71,6 +71,14 @@ class ConversionTest {
     }
 
     @Test
+    fun kaomojiReadingVariantsAndImportWithCommonReading() {
+        val d = UserDictionary()
+        assertEquals(2, d.import("ヽ(๑ὢ๑ヽ)\n٩( ᐖ )۶\n\n", DictGroup.KAOMOJI, "笑", extraReadings = listOf("うぇーい")))
+        assertEquals(2, d.kaomojiFor("うぇーい").size)
+        assertEquals(2, d.kaomojiFor("うえーい").size) // 小さい文字でも大きい文字でも引ける
+    }
+
+    @Test
     fun importAddsReadingsToExisting() {
         val d = UserDictionary()
         assertEquals(2, d.import("(｀・ω・´)\tきり しゃきーん\n(*´ω｀*)\n", DictGroup.KAOMOJI, "笑顔"))

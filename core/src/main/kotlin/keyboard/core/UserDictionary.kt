@@ -46,7 +46,7 @@ class UserDictionary {
     private fun index(): Map<String, List<DictEntry>> = kaomojiIndex ?: HashMap<String, MutableList<DictEntry>>().also { m ->
         for (e in entries) {
             if (e.group != DictGroup.KAOMOJI) continue
-            for (r in e.readings) m.getOrPut(r) { ArrayList() }.add(e)
+            for (r in e.readings.map { normalizeReading(it) }.distinct()) m.getOrPut(r) { ArrayList() }.add(e)
         }
         kaomojiIndex = m
     }
@@ -139,7 +139,7 @@ class UserDictionary {
      * 一括取り込み。1行1件で「表記<TAB>読み（スペース区切り）<TAB>カテゴリ」。読み・カテゴリは省略できる。
      * 「#」で始まる行は読み飛ばす。既にある項目は読みを足すだけ。取り込んだ件数を返す。
      */
-    fun import(text: String, group: DictGroup, category: String = ""): Int {
+    fun import(text: String, group: DictGroup, category: String = "", extraReadings: List<String> = emptyList()): Int {
         val index = HashMap<String, DictEntry>()
         entries.filter { it.group == group }.forEach { index[it.word] = it }
         var n = 0
@@ -148,7 +148,7 @@ class UserDictionary {
             val parts = line.split('\t')
             val word = parts[0].trim()
             if (word.isEmpty()) continue
-            val readings = parts.getOrNull(1)?.split(' ', '　')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+            val readings = (parts.getOrNull(1)?.split(' ', '　')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty() + extraReadings).distinct()
             val cat = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() } ?: category
             val existing = index[word]
             if (existing != null) {
@@ -181,7 +181,7 @@ class UserDictionary {
 
     /** 読みがちょうど reading の顔文字（お気に入り → よく使う順）。 */
     fun kaomojiFor(reading: String, limit: Int = 200): List<String> =
-        index()[reading].orEmpty().asSequence()
+        index()[normalizeReading(reading)].orEmpty().asSequence()
             .filter { !it.hidden }
             .sortedWith(usageOrder)
             .take(limit)
@@ -204,6 +204,11 @@ class UserDictionary {
 
     companion object {
         private const val USER_WORD_COST = 2000
+
+        private val SMALL_TO_LARGE = mapOf('ぁ' to 'あ', 'ぃ' to 'い', 'ぅ' to 'う', 'ぇ' to 'え', 'ぉ' to 'お', 'ゎ' to 'わ', '〜' to 'ー', '～' to 'ー')
+
+        /** 顔文字の読みの揺れをそろえる（うぇーい と うえーい を同じに）。 */
+        fun normalizeReading(r: String): String = buildString(r.length) { for (c in r) append(SMALL_TO_LARGE[c] ?: c) }
         private val usageOrder = compareByDescending<DictEntry> { it.favorite }.thenByDescending { it.count }.thenBy { it.order }
     }
 }

@@ -259,22 +259,29 @@ class DictionaryActivity : Activity() {
             gravity = Gravity.TOP
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
+        val common = EditText(this).apply {
+            hint = "全部に付ける読み（例：うぇーい）"
+            setSingleLine()
+        }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = (20 * dp).toInt()
             setPadding(p, (8 * dp).toInt(), p, 0)
             addView(TextView(this@DictionaryActivity).apply {
-                text = "1行に1件。「表記<タブ>読み（スペース区切り）<タブ>カテゴリ」。読み・カテゴリは省略できます（読みがなければパネル専用）。すでにある項目には読みを足します。"
+                text = "1行に1件。「表記<タブ>読み（スペース区切り）<タブ>カテゴリ」。読み・カテゴリは省略できます。サイトの顔文字をまとめてコピーして貼り、下の「全部に付ける読み」を入れると、全部にその読みが付きます。すでにある項目には読みを足します。"
             })
             addView(input)
+            addView(common)
         }
         AlertDialog.Builder(this)
             .setTitle("一括取り込み（${group.label}）")
             .setView(form)
             .setNegativeButton("キャンセル", null)
             .setPositiveButton("取り込む") { _, _ ->
-                val n = dict.import(input.text.toString(), group, if (group == DictGroup.KAOMOJI) category ?: "" else "")
+                val extra = common.text.toString().split(' ', '　').map { it.trim() }.filter { it.isNotEmpty() }
+                val n = dict.import(input.text.toString(), group, if (group == DictGroup.KAOMOJI) category ?: "" else "", extra)
                 changed()
+                selectGroup(group)
                 toast("$n 件取り込みました")
             }
             .show()
