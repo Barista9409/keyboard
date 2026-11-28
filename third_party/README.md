@@ -5,7 +5,7 @@
 | `mozc-emoticon/` | https://github.com/google/mozc `src/data/emoticon/` (master) | BSD-3-Clause（`LICENSE`） |
 | `wavebeem-kaomoji/` | https://github.com/wavebeem/kaomoji `src/_data/kaomoji.json` (6be34ca) | MIT（`LICENSE.md`） |
 | `netromdk-kaomojidict/` | https://github.com/netromdk/kaomojidict `kaomoji.json` (master) | MIT（`LICENSE`） |
-| `simeji-kaomoji/` | https://simeji.me/kaomoji（サイトの一覧 API から 2026-11-28 に取得。48,918 種類） | 記載なし（顔文字に著作権はないという判断で収録） |
+| `simeji-kaomoji/` | https://simeji.me/kaomoji（サイトの一覧 API から 2026-11-28 に取得。48,918 種類）。`readings.tsv` は顔文字辞典の詳細ページ（1,404 ページ）に載っている公式の読み（1,250 種類） | 記載なし（顔文字に著作権はないという判断で収録） |
 | `tosainu-cute-aa/` | https://gist.github.com/Tosainu/47ed11f068f942026494 `cute_AA.txt` (801f555) | 記載なし |
 | `mplus-rounded-1c/` | https://github.com/google/fonts `ofl/mplusrounded1c`（アイコンの「あ」の字形に使用。著作権表示はフォントの name テーブルから） | SIL OFL 1.1（`OFL.txt`） |
 
