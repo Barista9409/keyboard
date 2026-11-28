@@ -16,6 +16,12 @@ class KeyboardApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        Prefs.listen(this, prefsBackup)
+    }
+
+    /** 設定が変わったら、Android の標準バックアップに知らせる。 */
+    private val prefsBackup = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        AndroidBackup.changed(this)
     }
 }
 

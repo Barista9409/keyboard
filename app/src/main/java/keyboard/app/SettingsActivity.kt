@@ -587,6 +587,8 @@ class SettingsActivity : Activity() {
             Prefs.setAutoUpdate(this, it)
         })
         box.addView(divider())
+        box.addView(row("Android のバックアップ", "設定・辞書・学習は、Android のバックアップ（Google）にも自動で入ります。機種変更のときは、データの移行で戻ります", null))
+        box.addView(divider())
         box.addView(linkRow("バックアップを書き出す", "設定・辞書・学習を1つのファイルに保存（機種変更や入れ直しのときに）") {
             val name = "mojimoji-backup-" + java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.JAPAN).format(java.util.Date()) + ".json"
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {

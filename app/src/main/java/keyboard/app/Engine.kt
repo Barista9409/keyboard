@@ -32,6 +32,9 @@ object Engine {
     private const val EN_HISTORY_FILE = "en_history.tsv"
     private const val EMOJI_ASSET = "emoji.tsv"
 
+    /** Android の標準バックアップに入れるファイル。 */
+    val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE)
+
     /** 絵文字（パネルのグループ）。読み込む前は空。 */
     @Volatile
     var emoji: List<Pair<String, List<String>>> = emptyList()
@@ -184,6 +187,7 @@ object Engine {
         val tmp = File(app.filesDir, "$name.part")
         tmp.writeText(text)
         tmp.renameTo(f)
+        AndroidBackup.changed(app)
     }
 
     private val saveRunnable = Runnable { saveNow() }

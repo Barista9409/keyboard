@@ -4,7 +4,7 @@ import android.content.Context
 import keyboard.core.InputMode
 
 object Prefs {
-    private const val FILE = "settings"
+    const val FILE = "settings"
     const val KEY_INPUT_MODE = "input_mode"
     const val KEY_LANDSCAPE_LAYOUT = "landscape_layout"
 
