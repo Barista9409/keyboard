@@ -1,0 +1,97 @@
+package keyboard.app
+
+import android.content.Context
+import android.graphics.drawable.Icon
+import android.os.Bundle
+import android.util.Size
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InlineSuggestion
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.inline.InlinePresentationSpec
+import androidx.autofill.inline.UiVersions
+import androidx.autofill.inline.common.TextViewStyle
+import androidx.autofill.inline.common.ViewStyle
+import androidx.autofill.inline.v1.InlineSuggestionUi
+
+/**
+ * インライン自動入力：ログイン欄で、パスワード管理アプリ（Bitwarden・Google パスワード マネージャーなど）の
+ * ログイン情報をキーボードの候補バーの場所に出す。
+ * どのアプリの情報が出るかは、Android の「自動入力サービス」の設定で決まる。
+ */
+object InlineAutofill {
+
+    /** 自動入力サービスに「この見た目で候補を作ってください」と頼む内容。 */
+    fun request(context: Context, maxCount: Int = 6): InlineSuggestionsRequest {
+        val dp = context.resources.displayMetrics.density
+        val chip = ViewStyle.Builder()
+            .setBackground(Icon.createWithResource(context, R.drawable.inline_chip))
+            .setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+            .build()
+        val style = InlineSuggestionUi.newStyleBuilder()
+            .setChipStyle(chip)
+            .setSingleIconChipStyle(chip)
+            .setTitleStyle(TextViewStyle.Builder().setTextColor(UiColors.text).setTextSize(14f).build())
+            .setSubtitleStyle(TextViewStyle.Builder().setTextColor(UiColors.subText).setTextSize(12f).build())
+            .build()
+        val styles: Bundle = UiVersions.newStylesBuilder().addStyle(style).build()
+        val h = (40 * dp).toInt()
+        val spec = InlinePresentationSpec.Builder(Size((80 * dp).toInt(), h), Size((300 * dp).toInt(), h))
+            .setStyle(styles)
+            .build()
+        return InlineSuggestionsRequest.Builder(listOf(spec))
+            .setMaxSuggestionCount(maxCount)
+            .build()
+    }
+}
+
+/** ログイン情報の候補を横に並べる帯（候補バーと同じ場所に出す）。 */
+class InlineBar(context: Context) : HorizontalScrollView(context) {
+    private val row = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val p = (6 * resources.displayMetrics.density).toInt()
+        setPadding(p, 0, p, 0)
+    }
+
+    /** 高さ（px）。候補バーと同じにする。 */
+    var barHeight: Int = (48 * resources.displayMetrics.density).toInt()
+
+    init {
+        isHorizontalScrollBarEnabled = false
+        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        visibility = View.GONE
+    }
+
+    val hasSuggestions: Boolean get() = row.childCount > 0
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(barHeight, MeasureSpec.EXACTLY))
+    }
+
+    fun clear() {
+        row.removeAllViews()
+    }
+
+    /** 自動入力サービスから届いた候補を表示用の部品にして並べる。 */
+    fun show(suggestions: List<InlineSuggestion>, onChanged: () -> Unit) {
+        clear()
+        val m = (4 * resources.displayMetrics.density).toInt()
+        val size = Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        for (s in suggestions) {
+            s.inflate(context, size, context.mainExecutor) { view ->
+                if (view != null) {
+                    row.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        setMargins(m, 0, m, 0)
+                        gravity = Gravity.CENTER_VERTICAL
+                    })
+                    onChanged()
+                }
+            }
+        }
+        onChanged()
+    }
+}

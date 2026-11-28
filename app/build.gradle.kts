@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // 新しい版を出すときは、この2つを上げて release-notes.txt を書き、main に push する
-        versionCode = 19
-        versionName = "0.5.3"
+        versionCode = 20
+        versionName = "0.6.0"
 
         // アプリ内更新で見に行く GitHub リポジトリ（最新リリースの Keyboard.json を読む）
         buildConfigField("String", "UPDATE_REPO", "\"Barista9409/keyboard\"")
@@ -72,6 +72,8 @@ kotlin {
 
 dependencies {
     implementation("keyboard:core:1.0")
+    // パスワード管理アプリ（Bitwarden・Google）のログイン情報を候補バーに出す（インライン自動入力）の見た目
+    implementation("androidx.autofill:autofill:1.1.0")
 }
 
 /**

@@ -66,6 +66,7 @@ class SettingsActivity : Activity() {
             Section.LOOK -> buildLook(root)
             Section.KEYS -> buildKeys(root)
             Section.SIZE -> buildSize(root)
+            Section.AUTOFILL -> buildAutofill(root)
             Section.DICT -> buildDict(root)
             Section.APP -> buildApp(root)
         }
@@ -276,6 +277,61 @@ class SettingsActivity : Activity() {
         })
     }
 
+    private fun buildAutofill(col: LinearLayout) {
+        col.addView(card {
+            addView(switchRow(
+                "ログイン情報をキーボードに出す",
+                "ログイン欄で、パスワード管理アプリのログイン情報を候補バーの場所に出す。タップで入力",
+                Prefs.inlineAutofill(this@SettingsActivity),
+            ) { Prefs.setInlineAutofill(this@SettingsActivity, it) })
+            addView(divider())
+            addView(valueRow("今の自動入力サービス", autofillServiceName() ?: "なし"))
+            addView(divider())
+            addView(linkRow("自動入力サービスを選ぶ", "Android の設定で Bitwarden か Google パスワード マネージャーを選ぶ") {
+                openAutofillSettings()
+            })
+            if (!isInstalled(BITWARDEN)) {
+                addView(divider())
+                addView(linkRow("Bitwarden を入れる", "Google Play を開きます") {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$BITWARDEN")))
+                    }
+                })
+            }
+        })
+        col.addView(sectionTitle("使い方"))
+        col.addView(card {
+            addView(rowText(
+                "1. 「自動入力サービスを選ぶ」で、使うパスワード管理（Bitwarden か Google）を選ぶ\n" +
+                    "2. Bitwarden の場合は、Bitwarden の設定 →「自動入力」→「インライン自動入力を使う」をオンにする\n" +
+                    "3. アプリのログイン欄をタップすると、候補バーの場所にログイン情報が出る",
+                14f,
+            ).apply { setPadding(pad, pad, pad, pad); setLineSpacing(0f, 1.3f) })
+        })
+    }
+
+    /** 今の自動入力サービスのアプリ名。なければ null。 */
+    private fun autofillServiceName(): String? {
+        val am = getSystemService(android.view.autofill.AutofillManager::class.java) ?: return null
+        val cn = runCatching { am.autofillServiceComponentName }.getOrNull() ?: return null
+        return runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(cn.packageName, 0)).toString()
+        }.getOrDefault(cn.packageName).let { if (cn.packageName == "com.google.android.gms") "Google パスワード マネージャー" else it }
+    }
+
+    private fun isInstalled(pkg: String) = runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+    /** Android の「パスワードと自動入力」の設定を開く（Android 14 以降）。開けなければ設定アプリを開く。 */
+    private fun openAutofillSettings() {
+        val tries = listOf(
+            Intent("android.settings.CREDENTIAL_PROVIDER"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (i in tries) {
+            if (runCatching { startActivity(i) }.isSuccess) return
+        }
+    }
+
     private fun buildDict(col: LinearLayout) {
         col.addView(card {
             addView(linkRow("辞書を開く", "単語と顔文字の一覧。追加・編集・非表示・取り込み") {
@@ -297,6 +353,7 @@ class SettingsActivity : Activity() {
         LOOK("見た目"),
         KEYS("キーの操作"),
         SIZE("大きさ・配置"),
+        AUTOFILL("パスワード入力"),
         DICT("辞書"),
         APP("アプリ"),
     }
@@ -330,6 +387,8 @@ class SettingsActivity : Activity() {
             addView(linkRow(Section.KEYS.label, "ポップアップ${onOff(Prefs.showPopup(c))}・フリック表示${onOff(Prefs.showFlick(c))}") { open(Section.KEYS) })
             addView(divider())
             addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
+            addView(divider())
+            addView(linkRow(Section.AUTOFILL.label, "ログイン情報${onOff(Prefs.inlineAutofill(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
         })
         root.addView(sectionTitle("辞書とアプリ"))
         root.addView(card {
@@ -708,6 +767,7 @@ class SettingsActivity : Activity() {
         }
 
         private const val EXTRA_SECTION = "section"
+        private const val BITWARDEN = "com.x8bit.bitwarden"
         private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
         private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
     }

@@ -75,6 +75,12 @@ object Prefs {
     fun learning(context: Context) = sp(context).getBoolean("learning", true)
     fun setLearning(context: Context, on: Boolean) = sp(context).edit().putBoolean("learning", on).apply()
 
+    // ---- パスワード入力 ----
+
+    /** ログイン欄で、パスワード管理アプリのログイン情報を候補バーに出す（インライン自動入力）。 */
+    fun inlineAutofill(context: Context) = sp(context).getBoolean("inline_autofill", true)
+    fun setInlineAutofill(context: Context, on: Boolean) = sp(context).edit().putBoolean("inline_autofill", on).apply()
+
     // ---- 見た目 ----
 
     fun theme(context: Context): ThemeChoice =

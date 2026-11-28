@@ -7,7 +7,10 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
+import android.os.Bundle
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.LinearLayout
 import android.widget.Toast
 import keyboard.core.Candidate
@@ -38,6 +41,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private var candidateBar: CandidateBar? = null
     private var symbolPanel: ItemPanel? = null
     private var kaomojiPanel: ItemPanel? = null
+    private var inlineBar: InlineBar? = null
 
     /** 今の入力に対する変換候補と、選んでいる候補（-1 = まだ選んでいない）。 */
     private var candidates: List<Candidate> = emptyList()
@@ -98,8 +102,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 listOf("よく使う" to d.frequentKaomoji()) + d.kaomojiCategories.map { it to d.kaomojiIn(it) }
             }
         }
+        val inline = InlineBar(this)
         keyboardView = kv
         candidateBar = bar
+        inlineBar = inline
         symbolPanel = symbols
         kaomojiPanel = kaomoji
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
@@ -107,6 +113,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.background)
+            addView(inline, LinearLayout.LayoutParams(match, wrap))
             addView(bar, LinearLayout.LayoutParams(match, wrap))
             addView(kv, LinearLayout.LayoutParams(match, wrap))
             addView(symbols, LinearLayout.LayoutParams(match, wrap))
@@ -119,6 +126,17 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 insets
             }
         }
+    }
+
+    // ---- インライン自動入力（Bitwarden・Google パスワード マネージャーなどのログイン情報） ----
+
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? =
+        if (Prefs.inlineAutofill(this)) InlineAutofill.request(this) else null
+
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        val bar = inlineBar ?: return false
+        bar.show(response.inlineSuggestions) { refresh() }
+        return true
     }
 
     /** 横向きでも全画面入力にしない。 */
@@ -196,6 +214,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        inlineBar?.clear()
         commitRaw()
         commitEnglishRaw()
         keyboardView?.cancel()
@@ -548,6 +567,11 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             it.panelHeight = kv.keyboardHeight()
             it.columns = if (landscape) 5 else 3
             it.backLabel = backLabel
+        }
+        inlineBar?.let {
+            // ログイン情報の候補は、変換候補がないときだけ（同じ場所に出す）
+            it.barHeight = (kv.rowHeight() * CANDIDATE_BAR_RATIO).toInt()
+            it.visibility = if (it.hasSuggestions && candidates.isEmpty() && !expanded) View.VISIBLE else View.GONE
         }
         candidateBar?.let {
             val barH = (kv.rowHeight() * CANDIDATE_BAR_RATIO).toInt()
