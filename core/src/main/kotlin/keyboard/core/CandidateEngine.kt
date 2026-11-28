@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -29,6 +29,12 @@ class CandidateEngine(
 
     /** 記号の変換（読み → 記号）。「、」→ 、，・、「かっこ」→ （）「」… */
     var symbols: Map<String, List<String>> = emptyMap()
+
+    /** 絵文字の変換（読み → 絵文字）。 */
+    var emoji: Map<String, List<String>> = emptyMap()
+
+    /** 日付・時刻の変換に使う今の時刻（テストで差し替える）。 */
+    var clock: () -> java.time.LocalDateTime = { java.time.LocalDateTime.now() }
 
     /** data/dictionary/symbol.tsv（記号<TAB>読み）を読む。 */
     fun loadSymbols(tsv: String) {
@@ -89,14 +95,18 @@ class CandidateEngine(
         // 顔文字（よく使う順に少しだけ前に出す。候補バーをスクロールしなくても見えるように）
         val kaomoji = userDictionary.kaomojiFor(input)
         val syms = symbols[input].orEmpty()
+        val dates = DateWords.candidates(input, clock())
+        val emojis = emoji[input].orEmpty()
         val front = out.size.coerceAtMost(KAOMOJI_AFTER)
-        if (kaomoji.isNotEmpty() || syms.isNotEmpty()) {
+        if (kaomoji.isNotEmpty() || syms.isNotEmpty() || dates.isNotEmpty() || emojis.isNotEmpty()) {
             // すでに並んだ候補のうち前の KAOMOJI_AFTER 個の後ろに、記号（「、」→ ・，、「かっこ」→ 「」（）…）と顔文字を差し込む
             val head = out.values.take(front)
             val tail = out.values.drop(front)
             out.clear()
             head.forEach { add(it) }
+            dates.forEach { add(Candidate(it, n, Candidate.Kind.DATE)) }
             syms.forEach { add(Candidate(it, n, Candidate.Kind.SYMBOL)) }
+            emojis.take(EMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
             kaomoji.take(KAOMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
             tail.forEach { add(it) }
         }
@@ -111,7 +121,8 @@ class CandidateEngine(
         // 5. ユーザー辞書（通常）
         userLexicon.lookup(input).forEach { add(Candidate(it.surface, n, Candidate.Kind.USER, listOf(it))) }
 
-        // 6. 顔文字の残り
+        // 6. 絵文字・顔文字の残り
+        emojis.drop(EMOJI_FRONT).take(EMOJI_LIMIT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
         kaomoji.forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
 
         // 読みが同じ語の残り
@@ -138,11 +149,39 @@ class CandidateEngine(
         return out.values.toList()
     }
 
+    /**
+     * 文節の区切り直し：読みの前から len 文字だけを変換した候補。
+     * 選ぶと、残りの読みは入力中のまま残る。
+     */
+    fun segmentCandidates(input: String, len: Int): List<Candidate> {
+        val n = len.coerceIn(1, input.length)
+        val r = input.substring(0, n)
+        val out = LinkedHashMap<String, Candidate>()
+        fun add(c: Candidate) {
+            if (c.surface.isNotEmpty()) out.putIfAbsent(c.surface, c)
+        }
+        val lex = lexicons()
+        val words = lex.flatMap { it.lookup(r) }.sortedBy { it.cost }.distinctBy { it.surface }
+        if (learningEnabled) for (s in history.recent(r)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(words.firstOrNull { it.surface == s })))
+        words.take(1).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
+        val best = converter?.bestPath(r).orEmpty()
+        if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
+        words.drop(1).take(40).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
+        DateWords.candidates(r, clock()).forEach { add(Candidate(it, n, Candidate.Kind.DATE)) }
+        symbols[r].orEmpty().forEach { add(Candidate(it, n, Candidate.Kind.SYMBOL)) }
+        emoji[r].orEmpty().take(EMOJI_LIMIT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
+        add(Candidate(r, n, Candidate.Kind.HIRAGANA))
+        add(Candidate(KanaConvert.toKatakana(r), n, Candidate.Kind.KATAKANA))
+        return out.values.toList()
+    }
+
     /** 候補を確定したときに呼ぶ（学習する）。 */
     fun learn(input: String, c: Candidate) {
         if (!learningEnabled) return
         when (c.kind) {
             Candidate.Kind.KAOMOJI -> userDictionary.used(c.surface, DictGroup.KAOMOJI)
+            // 日付は毎日変わるので覚えない。絵文字も読みが広いので覚えない
+            Candidate.Kind.DATE, Candidate.Kind.EMOJI -> Unit
             Candidate.Kind.HIRAGANA, Candidate.Kind.KATAKANA ->
                 history.record(Word(input.substring(0, c.readingLength), c.surface, Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 5000))
             else -> {
@@ -164,6 +203,8 @@ class CandidateEngine(
         /** 顔文字を何個目の候補の後ろに出すか、そこに何個出すか。 */
         private const val KAOMOJI_AFTER = 3
         private const val KAOMOJI_FRONT = 3
+        private const val EMOJI_FRONT = 2
+        private const val EMOJI_LIMIT = 20
         private const val SEGMENT_PER_LENGTH = 6
         private const val SEGMENT_LIMIT = 40
     }

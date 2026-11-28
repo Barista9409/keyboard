@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import keyboard.core.BinaryDictionary
 import keyboard.core.CandidateEngine
+import keyboard.core.EmojiData
 import keyboard.core.EnglishEngine
 import keyboard.core.UserDictionary
 import keyboard.core.UserHistory
@@ -29,6 +30,12 @@ object Engine {
     private const val EN_ASSET = "en_words.tsv"
     private const val SYMBOL_ASSET = "symbol.tsv"
     private const val EN_HISTORY_FILE = "en_history.tsv"
+    private const val EMOJI_ASSET = "emoji.tsv"
+
+    /** 絵文字（パネルのグループ）。読み込む前は空。 */
+    @Volatile
+    var emoji: List<Pair<String, List<String>>> = emptyList()
+        private set
 
     val engine = CandidateEngine()
 
@@ -60,6 +67,19 @@ object Engine {
         Thread({ loadUserDictionary() }, "user-dict-loader").start()
         Thread({ loadSystemDictionary() }, "dict-loader").start()
         Thread({ loadEnglish() }, "en-loader").start()
+        Thread({ loadEmoji() }, "emoji-loader").start()
+    }
+
+    private fun loadEmoji() {
+        try {
+            val data = EmojiData(app.assets.open(EMOJI_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+            main.post {
+                emoji = data.groups
+                engine.emoji = data.byReading
+            }
+        } catch (e: Exception) {
+            CrashLog.note(app, "絵文字の一覧を読めません", e)
+        }
     }
 
     private fun loadEnglish() {

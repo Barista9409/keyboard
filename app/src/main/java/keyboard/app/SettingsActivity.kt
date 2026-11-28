@@ -210,6 +210,27 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
         })
+        col.addView(sectionTitle("コピーの履歴"))
+        col.addView(card {
+            addView(switchRow("コピーの履歴", "記号 →「コピー」タブに出す（パスワードは覚えない）", Prefs.clipHistory(this@SettingsActivity)) {
+                Prefs.setClipHistory(this@SettingsActivity, it)
+                if (!it) ClipHistory.clear(this@SettingsActivity)
+            })
+            addView(divider())
+            addView(linkRow("履歴を消す") {
+                ClipHistory.clear(this@SettingsActivity)
+                Toast.makeText(this@SettingsActivity, "コピーの履歴を消しました", Toast.LENGTH_SHORT).show()
+            })
+        })
+        col.addView(sectionTitle("使い方"))
+        col.addView(card {
+            addView(rowText(
+                "・変換中に ← → で、変換する区切りを1文字ずつ変える\n" +
+                    "・空白キーを長押しして左右になぞると、カーソルが動く\n" +
+                    "・「きょう」「いま」「ことし」で日付・時刻に変換",
+                14f,
+            ).apply { setPadding(pad, pad, pad, pad); setLineSpacing(0f, 1.3f) })
+        })
     }
 
     private fun buildLook(col: LinearLayout) {
@@ -319,67 +340,51 @@ class SettingsActivity : Activity() {
 
     private fun buildAutofill(col: LinearLayout) {
         col.addView(card {
+            addView(linkRow("自動入力サービス", autofillServiceName() ?: "なし") { openAutofillSettings() })
+            addView(divider())
             addView(choiceRow(
                 "ログイン情報の出し方",
-                listOf("list" to "入力欄の下に一覧（Simeji と同じ）", "bar" to "キーボードの候補バー"),
+                listOf("list" to "入力欄の下", "bar" to "候補バー"),
                 { Prefs.loginStyle(this@SettingsActivity) },
-                "パスワード管理アプリのログイン情報をどこに出すか。候補バーは Chrome などでは出ないことがある",
             ) { Prefs.setLoginStyle(this@SettingsActivity, it) })
             addView(divider())
             addView(choiceRow(
                 "パスワード欄のボタン",
-                listOf("bitwarden" to "Bitwarden を開く", "google" to "Google パスワードを開く", "none" to "出さない"),
+                listOf("bitwarden" to "Bitwarden", "google" to "Google", "none" to "なし"),
                 { Prefs.passwordButton(this@SettingsActivity) },
-                "パスワード欄で、候補バーに「🔒」のボタンを出す（自動入力の候補が出ないときに）",
             ) { Prefs.setPasswordButton(this@SettingsActivity, it) })
-            addView(divider())
-            addView(valueRow("今の自動入力サービス", autofillServiceName() ?: "なし"))
-            addView(divider())
-            addView(linkRow("自動入力サービスを選ぶ", "Android の設定で Bitwarden か Google パスワード マネージャーを選ぶ") {
-                openAutofillSettings()
-            })
             if (!isInstalled(BITWARDEN)) {
                 addView(divider())
-                addView(linkRow("Bitwarden を入れる", "Google Play を開きます") {
+                addView(linkRow("Bitwarden を入れる") {
                     runCatching {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$BITWARDEN")))
                     }
                 })
             }
         })
-        col.addView(sectionTitle("認証コード（SMS などで届く暗証番号）"))
+        col.addView(sectionTitle("認証コード"))
         col.addView(card {
             addView(switchRow(
-                "通知で届いたコードを出す",
-                "SMS や SNS の通知から 4〜8 桁のコードを見つけて候補バーに出す（5分で消える。保存・送信はしない）",
+                "通知のコードを出す",
+                null,
                 Prefs.otpFromNotifications(this@SettingsActivity),
             ) { Prefs.setOtpFromNotifications(this@SettingsActivity, it) })
             addView(divider())
             val allowed = OtpStore.listenerAllowed(this@SettingsActivity)
-            addView(linkRow(
-                if (allowed) "通知へのアクセス：許可済み" else "通知へのアクセスを許可する",
-                if (allowed) "変えるときは Android の設定で" else "「もじもじの認証コード入力」をオンにしてください",
-            ) {
+            addView(linkRow("通知へのアクセス", if (allowed) "許可済み" else "未許可（タップして許可）") {
                 runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             })
             addView(divider())
             addView(switchRow(
                 "コピーしたコードを出す",
-                "メッセージの数字を長押しでコピーすると、キーボードを開いたときに候補バーに出す",
+                null,
                 Prefs.otpFromClipboard(this@SettingsActivity),
             ) { Prefs.setOtpFromClipboard(this@SettingsActivity, it) })
         })
-
-        col.addView(sectionTitle("使い方"))
-        col.addView(card {
-            addView(rowText(
-                "1. 「自動入力サービスを選ぶ」で、使うパスワード管理（Bitwarden か Google）を選ぶ\n" +
-                    "2. Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」にする\n" +
-                    "3. ログイン欄をタップすると、欄の下にログイン情報の一覧が出る\n" +
-                    "※「キーボードの候補バー」にした場合は、Bitwarden の設定 →「自動入力」→「インライン自動入力を使う」もオンにする",
-                14f,
-            ).apply { setPadding(pad, pad, pad, pad); setLineSpacing(0f, 1.3f) })
-        })
+        col.addView(rowText(
+            "Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」にしてください",
+            13f, UiColors.subText,
+        ).apply { setPadding(pad, pad, pad, pad) })
     }
 
     /** 今の自動入力サービスのアプリ名。なければ null。 */
@@ -782,7 +787,7 @@ class SettingsActivity : Activity() {
 
     private fun valueRow(title: String, value: String) = row(title, null, rowText(value, 15f, UiColors.subText))
 
-    /** 今の値を右に出し、タップで選ぶ1行（Simeji の「日本語　フリック ›」と同じ形）。 */
+    /** 今の値を右に出し、タップで選ぶ1行。 */
     private fun <T> choiceRow(title: String, options: List<Pair<T, String>>, current: () -> T, sub: String? = null, onChange: (T) -> Unit): View {
         val value = rowText("", 15f, UiColors.subText)
         fun show() {

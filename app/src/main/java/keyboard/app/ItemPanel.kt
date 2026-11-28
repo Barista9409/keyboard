@@ -37,6 +37,15 @@ class ItemPanel(
         fun onAction(action: Action)
     }
 
+    /** 1行に1つずつ、左寄せで出すカテゴリ（コピーの履歴など長い文字）。 */
+    var wideCategories: Set<String> = emptySet()
+
+    /** 中身が空のときに出す説明（カテゴリ名 → 文）。 */
+    var emptyMessages: Map<String, String> = emptyMap()
+
+    /** 今開いているカテゴリの名前。 */
+    val currentCategory: String? get() = categories.getOrNull(selected)?.first
+
     /** カテゴリ名と中身。開くたびに読み直す。 */
     var categoriesProvider: () -> List<Pair<String, List<String>>> = { emptyList() }
 
@@ -69,7 +78,7 @@ class ItemPanel(
         set(value) {
             if (field != value) {
                 field = value
-                grid.numColumns = value
+                if (currentCategory !in wideCategories) grid.numColumns = value
             }
         }
 
@@ -88,9 +97,20 @@ class ItemPanel(
                 background = keyBackground(Theme.charKey)
                 layoutParams = AbsListView.LayoutParams(AbsListView.LayoutParams.MATCH_PARENT, (44 * dp).toInt())
             }
-            v.text = items[position]
+            val wide = currentCategory in wideCategories
+            v.gravity = if (wide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
+            val p = if (wide) (12 * dp).toInt() else 0
+            v.setPadding(p, 0, p, 0)
+            v.text = if (wide) items[position].replace('\n', ' ') else items[position]
             return v
         }
+    }
+
+    private val emptyView = TextView(context).apply {
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(Theme.text)
+        visibility = GONE
     }
 
     init {
@@ -118,7 +138,10 @@ class ItemPanel(
             if (done) v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             done
         }
-        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(android.widget.FrameLayout(context).apply {
+            addView(grid, android.widget.FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            addView(emptyView, android.widget.FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         val bottom = LinearLayout(context).apply { orientation = HORIZONTAL }
         backButton = funcButton(backLabel) { listener.onAction(Action.NUM_BACK) }
@@ -163,6 +186,10 @@ class ItemPanel(
 
     private fun showCategory() {
         items = categories.getOrNull(selected)?.second.orEmpty()
+        grid.numColumns = if (currentCategory in wideCategories) 1 else columns
+        val msg = currentCategory?.let { emptyMessages[it] }
+        emptyView.text = msg.orEmpty()
+        emptyView.visibility = if (items.isEmpty() && msg != null) VISIBLE else GONE
         adapter.notifyDataSetChanged()
     }
 

@@ -30,6 +30,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
 
         /** 長押しされたとき。処理したら true。 */
         fun onLongPress(action: Action): Boolean
+
+        /** 空白キーを長押し・横になぞってカーソルを動かす（right：右へ1文字）。 */
+        fun onCursor(right: Boolean) {}
     }
 
     var kind: LayoutKind = LayoutKind.KANA
@@ -185,6 +188,32 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         var direction = Flick.CENTER
         var popupArmed = false // 「長押しでポップアップ」のとき、長押しになったか
         var consumed = false // 長押しやリピートで処理済み
+        var curX = downX // 今の指の位置
+        var cursorX = Float.NaN // 空白キーでカーソルを動かしているときの基準の位置（NaN：動かしていない）
+    }
+
+    private fun isSpace(k: Key): Boolean {
+        val spec = k.spec
+        return spec is KeySpec.Func && (spec.action == Action.SPACE || spec.action == Action.SPACE_CONVERT)
+    }
+
+    /** 空白キーで指を横に動かした：一定の距離ごとにカーソルを1文字動かす。 */
+    private fun moveCursor(p: Press, x: Float) {
+        p.curX = x
+        if (p.cursorX.isNaN()) {
+            if (abs(x - p.downX) < flickThreshold * 1.5f) return
+            startCursor(p)
+        }
+        val step = CURSOR_STEP_DP * resources.displayMetrics.density
+        while (x - p.cursorX >= step) { listener.onCursor(true); p.cursorX += step }
+        while (p.cursorX - x >= step) { listener.onCursor(false); p.cursorX -= step }
+    }
+
+    private fun startCursor(p: Press) {
+        p.cursorX = p.curX
+        p.consumed = true
+        handler.removeCallbacks(longPress)
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
     private var press: Press? = null
@@ -410,7 +439,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 val p = press ?: return true
                 val i = e.findPointerIndex(p.pointerId)
                 if (i < 0) return true
-                updateDirection(p, e.getX(i), e.getY(i))
+                if (isSpace(p.key)) moveCursor(p, e.getX(i)) else updateDirection(p, e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 val p = press ?: return true
@@ -504,7 +533,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 showGuide(p, Flick.UP)
                 listener.onText(spec, Flick.UP)
             }
-            is KeySpec.Func -> if (listener.onLongPress(spec.action)) {
+            is KeySpec.Func -> if (isSpace(p.key)) {
+                if (p.cursorX.isNaN()) startCursor(p)
+            } else if (listener.onLongPress(spec.action)) {
                 p.consumed = true
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             }
@@ -566,5 +597,8 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         private const val REPEAT_INTERVAL_MS = 50L
         private const val LONG_PRESS_MS = 400L
         private const val POPUP_DELAY_MS = 300L
+
+        /** 空白キーでカーソルを1文字動かす指の移動量（dp）。 */
+        private const val CURSOR_STEP_DP = 12f
     }
 }

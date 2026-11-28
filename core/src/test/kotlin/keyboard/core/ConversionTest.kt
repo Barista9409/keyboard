@@ -57,7 +57,7 @@ class ConversionTest {
         val e = CandidateEngine(history = h, userDictionary = UserDictionary())
         assertEquals("京", e.candidates("きょう").first().surface)
         e.learningEnabled = false
-        assertEquals("きょう", e.candidates("きょう").first().surface) // 覚えた「京」を使わない
+        assertTrue("京" !in e.candidates("きょう").map { it.surface }) // 覚えた「京」を使わない
         e.learn("きょう", Candidate("今日", 3, Candidate.Kind.WORD, listOf(w("きょう", "今日", 100))))
         assertEquals(listOf("京"), h.recent("きょう")) // 覚えない
     }

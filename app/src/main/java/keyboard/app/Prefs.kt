@@ -118,6 +118,10 @@ object Prefs {
     fun setLoginStyle(context: Context, v: String) = sp(context).edit().putString("login_style", v).apply()
     fun inlineAutofill(context: Context) = loginStyle(context) == "bar"
 
+    /** コピーの履歴を覚える（記号パネルの「コピー」タブ）。 */
+    fun clipHistory(context: Context) = sp(context).getBoolean("clip_history", true)
+    fun setClipHistory(context: Context, on: Boolean) = sp(context).edit().putBoolean("clip_history", on).apply()
+
     /** パスワード欄の候補バーに出す「開く」ボタン：bitwarden／google／none。 */
     fun passwordButton(context: Context) = sp(context).getString("password_button", "bitwarden") ?: "bitwarden"
     fun setPasswordButton(context: Context, v: String) = sp(context).edit().putString("password_button", v).apply()

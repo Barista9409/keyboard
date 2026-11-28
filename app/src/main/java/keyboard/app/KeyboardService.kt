@@ -1,6 +1,12 @@
 package keyboard.app
 
+import android.content.ClipboardManager
 import android.content.res.Configuration
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.UnderlineSpan
+import keyboard.core.EmojiData
 import android.inputmethodservice.InputMethodService
 import android.os.SystemClock
 import android.text.InputType
@@ -65,6 +71,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 認証コードが届いたら、キーボードが出ていれば候補に出す。 */
     private val otpListener: () -> Unit = { showOtp() }
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { ClipHistory.onClip(this) }
 
     /** パスワード欄なら「🔒 Bitwarden」などのボタンを出す（自動入力の候補が来なくても開けるように）。 */
     private fun showPasswordHelper() {
@@ -106,6 +113,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         Prefs.listen(this, settingsListener)
         Engine.init(this)
         Updater.schedule(this)
+        runCatching { getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener) }
     }
 
     override fun onWindowShown() {
@@ -122,6 +130,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onDestroy() {
         OtpStore.removeListener(otpListener)
+        runCatching { getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener) }
         Prefs.unlisten(this, settingsListener)
         isShown = false
         Engine.saveNow()
@@ -134,8 +143,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val kv = KeyboardView(this, this)
         val bar = CandidateBar(this, { commitCandidate(it) }, { toggleExpand() })
         val symbols = ItemPanel(this, this, itemTextSp = 20f).apply {
+            wideCategories = setOf(CLIP_TAB)
+            emptyMessages = mapOf(CLIP_TAB to "コピーした文字がここに出ます（長押しで消す）")
             categoriesProvider = {
-                listOf("最近" to Prefs.recentSymbols(this@KeyboardService).ifEmpty { Symbols.defaultRecent }) +
+                val clips = if (Prefs.clipHistory(this@KeyboardService)) listOf(CLIP_TAB to ClipHistory.items(this@KeyboardService)) else emptyList()
+                listOf("最近" to Prefs.recentSymbols(this@KeyboardService).ifEmpty { Symbols.defaultRecent }) + clips +
+                    Engine.emoji.map { (g, list) -> (EmojiData.GROUP_ICONS[g] ?: g) to list } +
                     Symbols.categories.map { it.name to it.items }
             }
         }
@@ -349,6 +362,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         if (panel === kaomojiPanel) {
             if (Prefs.learning(this)) Engine.dictionary.used(item, DictGroup.KAOMOJI)
             Engine.saveSoon()
+        } else if (panel.currentCategory == CLIP_TAB) {
+            // コピーの履歴は「最近」に入れない
         } else {
             Prefs.setRecentSymbols(this, Symbols.pushRecent(Prefs.recentSymbols(this), item))
         }
@@ -356,6 +371,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 顔文字の長押し：お気に入りにする／外す。 */
     override fun onItemLongPress(panel: ItemPanel, item: String): Boolean {
+        if (panel === symbolPanel && panel.currentCategory == CLIP_TAB) {
+            ClipHistory.remove(this, item)
+            Toast.makeText(this, "履歴から消しました", Toast.LENGTH_SHORT).show()
+            panel.refresh()
+            return true
+        }
         if (panel !== kaomojiPanel) return false
         val e = Engine.dictionary.find(item, DictGroup.KAOMOJI) ?: return false
         e.favorite = !e.favorite
@@ -377,12 +398,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 composer.backspace() -> textChanged()
                 else -> sendKey(KeyEvent.KEYCODE_DEL)
             }
-            Action.LEFT -> {
+            Action.LEFT -> if (!resizeSegment(-1)) {
                 commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveLeft()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
             }
-            Action.RIGHT -> {
+            Action.RIGHT -> if (!resizeSegment(1)) {
                 commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveRight()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -431,6 +452,31 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 switchTo(Mode.KAOMOJI)
             }
         }
+    }
+
+    /** 空白キーを横になぞった：カーソルを1文字動かす。 */
+    override fun onCursor(right: Boolean) {
+        commitEnglishRaw()
+        if (selected >= 0) unselect()
+        val moved = if (right) composer.moveRight() else composer.moveLeft()
+        if (moved) updateComposing() else sendKey(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+    }
+
+    /**
+     * 文節の区切り直し：変換中（候補を選んでいるとき）に ← → で、前から変換する読みの長さを1文字ずつ変える。
+     * 選んだ候補を確定すると、残りの読みは入力中のまま残る。
+     */
+    private fun resizeSegment(delta: Int): Boolean {
+        if (selected < 0 || en.isNotEmpty() || composer.isEmpty) return false
+        val c = candidates.getOrNull(selected) ?: return false
+        val n = composer.text.length
+        val len = (c.readingLength + delta).coerceIn(1, n)
+        if (len != c.readingLength) {
+            candidates = engine.segmentCandidates(composer.text, len)
+            selected = 0
+            updateComposing()
+        }
+        return true
     }
 
     override fun onLongPress(action: Action): Boolean {
@@ -544,7 +590,15 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             val c = candidates.getOrNull(selected)
             val text = if (c != null) c.surface + composer.text.substring(c.readingLength) else composer.text
             ic.beginBatchEdit()
-            ic.setComposingText(text, 1)
+            if (c != null && c.readingLength < composer.text.length) {
+                // 区切って変換しているときは、変換する部分に色を付ける
+                val sp = SpannableString(text)
+                sp.setSpan(BackgroundColorSpan(SEGMENT_COLOR), 0, c.surface.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sp.setSpan(UnderlineSpan(), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                ic.setComposingText(sp, 1)
+            } else {
+                ic.setComposingText(text, 1)
+            }
             // カーソルが未確定文字列の途中にあるときは、その位置に動かす
             if (c == null && composer.cursor < text.length && composingStart >= 0) {
                 val pos = composingStart + composer.cursor
@@ -636,6 +690,12 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
         /** 括弧の組の始まり（この字で始まる2文字の記号は、カーソルを内側に置く）。 */
         private const val OPEN_BRACKETS = "（〔［〘〚｛〈《«‹「『【‘“〝([{<"
+
+        /** 記号パネルの「コピー」タブの名前。 */
+        private const val CLIP_TAB = "コピー"
+
+        /** 区切って変換している部分の色。 */
+        private const val SEGMENT_COLOR = 0x5582A0FF
 
         /** 候補バーの高さ（キー1段の高さに対する割合）。 */
         private const val CANDIDATE_BAR_RATIO = 0.75f
