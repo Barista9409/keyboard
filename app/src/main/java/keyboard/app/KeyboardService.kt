@@ -13,12 +13,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
-import android.content.Intent
-import android.net.Uri
-import android.os.Bundle
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InlineSuggestionsRequest
-import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.LinearLayout
 import android.widget.Toast
 import keyboard.core.Candidate
@@ -73,30 +68,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private val otpListener: () -> Unit = { showOtp() }
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { ClipHistory.onClip(this) }
 
-    /** パスワード欄なら「🔒 Bitwarden」などのボタンを出す（自動入力の候補が来なくても開けるように）。 */
-    private fun showPasswordHelper() {
-        val bar = inlineBar ?: return
-        val which = Prefs.passwordButton(this)
-        val label = when {
-            !isPassword || !isShown -> null
-            which == "bitwarden" -> "🔒 Bitwarden"
-            which == "google" -> "🔒 Google パスワード"
-            else -> null
-        }
-        bar.setHelper(label) { openPasswordManager(which) }
-        refresh()
-    }
-
-    private fun openPasswordManager(which: String) {
-        val intent = when (which) {
-            "bitwarden" -> packageManager.getLaunchIntentForPackage("com.x8bit.bitwarden")
-                ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.x8bit.bitwarden"))
-            else -> Intent(Intent.ACTION_VIEW, Uri.parse("https://passwords.google.com"))
-        }
-        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Toast.makeText(this, "開けません: ${it.message}", Toast.LENGTH_SHORT).show() }
-    }
-
     private fun showOtp() {
         val bar = inlineBar ?: return
         bar.setOtp(if (isShown) OtpStore.current(this) else null) { code ->
@@ -120,7 +91,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         super.onWindowShown()
         isShown = true
         showOtp()
-        showPasswordHelper()
     }
 
     override fun onWindowHidden() {
@@ -184,17 +154,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         }
     }
 
-    // ---- インライン自動入力（Bitwarden・Google パスワード マネージャーなどのログイン情報） ----
-
-    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? =
-        if (Prefs.inlineAutofill(this)) InlineAutofill.request(this) else null
-
-    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
-        val bar = inlineBar ?: return false
-        bar.show(response.inlineSuggestions) { refresh() }
-        return true
-    }
-
     /** 横向きでも全画面入力にしない。 */
     override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -212,8 +171,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         en.setLength(0)
         keyboardView?.cancel()
         applySettings()
-        // キーボードを出したまま別の欄に移ったときも、パスワード欄のボタンを付け外しする
-        if (isShown) showPasswordHelper()
     }
 
     /** 設定を読み込んでキーボードに反映する。 */

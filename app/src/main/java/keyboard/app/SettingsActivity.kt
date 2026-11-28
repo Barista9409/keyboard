@@ -339,40 +339,18 @@ class SettingsActivity : Activity() {
     }
 
     private fun buildAutofill(col: LinearLayout) {
-        col.addView(card {
-            addView(linkRow("自動入力サービス", autofillServiceName() ?: "なし") { openAutofillSettings() })
-            addView(divider())
-            addView(choiceRow(
-                "ログイン情報の出し方",
-                listOf("list" to "入力欄の下", "bar" to "候補バー"),
-                { Prefs.loginStyle(this@SettingsActivity) },
-            ) { Prefs.setLoginStyle(this@SettingsActivity, it) })
-            addView(divider())
-            addView(choiceRow(
-                "パスワード欄のボタン",
-                listOf("bitwarden" to "Bitwarden", "google" to "Google", "none" to "なし"),
-                { Prefs.passwordButton(this@SettingsActivity) },
-            ) { Prefs.setPasswordButton(this@SettingsActivity, it) })
-            if (!isInstalled(BITWARDEN)) {
-                addView(divider())
-                addView(linkRow("Bitwarden を入れる") {
-                    runCatching {
-                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$BITWARDEN")))
-                    }
-                })
-            }
-        })
-        col.addView(sectionTitle("認証コード"))
+        val allowed = OtpStore.listenerAllowed(this)
         col.addView(card {
             addView(switchRow(
                 "通知のコードを出す",
-                null,
+                if (Prefs.otpFromNotifications(this@SettingsActivity) && !allowed) "通知へのアクセスが必要です（タップして許可）" else null,
                 Prefs.otpFromNotifications(this@SettingsActivity),
-            ) { Prefs.setOtpFromNotifications(this@SettingsActivity, it) })
-            addView(divider())
-            val allowed = OtpStore.listenerAllowed(this@SettingsActivity)
-            addView(linkRow("通知へのアクセス", if (allowed) "許可済み" else "未許可（タップして許可）") {
-                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            ) { on ->
+                Prefs.setOtpFromNotifications(this@SettingsActivity, on)
+                // オンにしたとき、まだ許可していなければ Android の許可の画面を開く
+                if (on && !OtpStore.listenerAllowed(this@SettingsActivity)) {
+                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                }
             })
             addView(divider())
             addView(switchRow(
@@ -381,32 +359,6 @@ class SettingsActivity : Activity() {
                 Prefs.otpFromClipboard(this@SettingsActivity),
             ) { Prefs.setOtpFromClipboard(this@SettingsActivity, it) })
         })
-        col.addView(rowText(
-            "Chrome では、Chrome の設定 →「自動入力サービス」→「別のサービスを使用して自動入力する」にしてください",
-            13f, UiColors.subText,
-        ).apply { setPadding(pad, pad, pad, pad) })
-    }
-
-    /** 今の自動入力サービスのアプリ名。なければ null。 */
-    private fun autofillServiceName(): String? {
-        val am = getSystemService(android.view.autofill.AutofillManager::class.java) ?: return null
-        val cn = runCatching { am.autofillServiceComponentName }.getOrNull() ?: return null
-        return runCatching {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(cn.packageName, 0)).toString()
-        }.getOrDefault(cn.packageName).let { if (cn.packageName == "com.google.android.gms") "Google パスワード マネージャー" else it }
-    }
-
-    private fun isInstalled(pkg: String) = runCatching { packageManager.getPackageInfo(pkg, 0) }.isSuccess
-
-    /** Android の「パスワードと自動入力」の設定を開く（Android 14 以降）。開けなければ設定アプリを開く。 */
-    private fun openAutofillSettings() {
-        val tries = listOf(
-            Intent("android.settings.CREDENTIAL_PROVIDER"),
-            Intent(Settings.ACTION_SETTINGS),
-        )
-        for (i in tries) {
-            if (runCatching { startActivity(i) }.isSuccess) return
-        }
     }
 
     private fun buildDict(col: LinearLayout) {
@@ -430,7 +382,7 @@ class SettingsActivity : Activity() {
         LOOK("見た目"),
         KEYS("キーの操作"),
         SIZE("大きさ・配置"),
-        AUTOFILL("パスワード入力"),
+        AUTOFILL("認証コード"),
         DICT("辞書"),
         APP("アプリ"),
     }
@@ -466,7 +418,7 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow(Section.SIZE.label, "高さ たて${Prefs.heightPercent(c, false)}%・よこ${Prefs.heightPercent(c, true)}%") { open(Section.SIZE) })
             addView(divider())
-            addView(linkRow(Section.AUTOFILL.label, "ログイン情報：${if (Prefs.inlineAutofill(c)) "候補バー" else "一覧"}・認証コード${onOff(Prefs.otpFromNotifications(c) || Prefs.otpFromClipboard(c))}・${autofillServiceName() ?: "自動入力サービスなし"}") { open(Section.AUTOFILL) })
+            addView(linkRow(Section.AUTOFILL.label, "通知${onOff(Prefs.otpFromNotifications(c))}・コピー${onOff(Prefs.otpFromClipboard(c))}") { open(Section.AUTOFILL) })
         })
         root.addView(sectionTitle("辞書とアプリ"))
         root.addView(card {
@@ -863,7 +815,6 @@ class SettingsActivity : Activity() {
         private const val EXTRA_SECTION = "section"
         private const val REQUEST_EXPORT = 11
         private const val REQUEST_IMPORT = 12
-        private const val BITWARDEN = "com.x8bit.bitwarden"
         private val BG = Color.rgb(0xF4, 0xF3, 0xF8)
         private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
     }

@@ -4,8 +4,7 @@
      「英字を打てるキーボードが Gboard だけ」と見なされ、Gboard をオフにできない -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
     android:settingsActivity="keyboard.app.SettingsActivity"
-    android:supportsSwitchingToNextInputMethod="false"
-    android:supportsInlineSuggestions="true">
+    android:supportsSwitchingToNextInputMethod="false">
     <subtype
         android:imeSubtypeLocale="ja_JP"
         android:imeSubtypeMode="keyboard"

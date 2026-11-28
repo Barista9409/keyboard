@@ -110,21 +110,9 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
-    /**
-     * ログイン情報の出し方：list＝入力欄の下に一覧（Simeji と同じ。Android／Chrome が出す）、
-     * bar＝キーボードの候補バー（インライン自動入力。Chrome などでは出ないことがある）。
-     */
-    fun loginStyle(context: Context) = sp(context).getString("login_style", "list") ?: "list"
-    fun setLoginStyle(context: Context, v: String) = sp(context).edit().putString("login_style", v).apply()
-    fun inlineAutofill(context: Context) = loginStyle(context) == "bar"
-
     /** コピーの履歴を覚える（記号パネルの「コピー」タブ）。 */
     fun clipHistory(context: Context) = sp(context).getBoolean("clip_history", true)
     fun setClipHistory(context: Context, on: Boolean) = sp(context).edit().putBoolean("clip_history", on).apply()
-
-    /** パスワード欄の候補バーに出す「開く」ボタン：bitwarden／google／none。 */
-    fun passwordButton(context: Context) = sp(context).getString("password_button", "bitwarden") ?: "bitwarden"
-    fun setPasswordButton(context: Context, v: String) = sp(context).edit().putString("password_button", v).apply()
 
     /** 通知（SMS など）で届いた認証コードを候補バーに出す。 */
     fun otpFromNotifications(context: Context) = sp(context).getBoolean("otp_notifications", true)
