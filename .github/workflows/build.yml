@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -37,3 +40,17 @@ jobs:
           name: keyboard-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # main のお試し版は、zip にせず APK のままダウンロードできるよう「dev」リリースに置く
+      #   https://github.com/<owner>/<repo>/releases/download/dev/Keyboard-dev.apk
+      # （プレリリースなので、アプリ内更新が見る「最新リリース」にはならない）
+      - name: お試し版を dev リリースに置く
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Keyboard-dev.apk
+          gh release delete dev --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          gh release create dev Keyboard-dev.apk --repo "$GITHUB_REPOSITORY" --prerelease \
+            --target "$GITHUB_SHA" --title "お試し版（main の最新）" \
+            --notes "main に push するたびに作り直すお試し版です（$(git log -1 --format=%h)）。アプリ内更新はできません。正式版を入れるときは一度アンインストールしてください。"

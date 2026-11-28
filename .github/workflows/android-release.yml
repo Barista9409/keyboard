@@ -66,21 +66,31 @@ jobs:
         if: steps.ver.outputs.skip == 'false'
         run: python3 tools/build_mozc_dict.py --fetch --out app/build/generated/dictAssets/mozc.dict
 
+      # Secrets（推奨）にも Variables にもない場合だけ止める。どれが読めないかを表示する（値は表示しない）
       - name: リリース用の鍵を戻す
         if: steps.ver.outputs.skip == 'false'
         env:
-          KEYSTORE_B64: ${{ secrets.KEYBOARD_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.KEYBOARD_KEYSTORE_BASE64 || vars.KEYBOARD_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD || vars.KEYBOARD_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.KEYBOARD_KEY_PASSWORD || vars.KEYBOARD_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "Secret KEYBOARD_KEYSTORE_BASE64 がありません"; exit 1; fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/keyboard-release.jks"
+          missing=0
+          for n in KEYSTORE_B64 STORE_PW KEY_PW; do
+            if [ -z "${!n}" ]; then echo "読めない: $n"; missing=1; else echo "OK: $n"; fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Settings > Secrets and variables > Actions の「Repository secrets」に KEYBOARD_KEYSTORE_BASE64 / KEYBOARD_KEYSTORE_PASSWORD / KEYBOARD_KEY_PASSWORD を登録してください"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/keyboard-release.jks"
 
       - name: テストと署名付き APK のビルド
         if: steps.ver.outputs.skip == 'false'
         env:
           KEYBOARD_KEYSTORE: ${{ runner.temp }}/keyboard-release.jks
-          KEYBOARD_KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD }}
+          KEYBOARD_KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD || vars.KEYBOARD_KEYSTORE_PASSWORD }}
           KEYBOARD_KEY_ALIAS: keyboard
-          KEYBOARD_KEY_PASSWORD: ${{ secrets.KEYBOARD_KEY_PASSWORD }}
+          KEYBOARD_KEY_PASSWORD: ${{ secrets.KEYBOARD_KEY_PASSWORD || vars.KEYBOARD_KEY_PASSWORD }}
         run: |
           ./gradlew --no-daemon -p core test
           ./gradlew --no-daemon :app:publishUpdate
