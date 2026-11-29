@@ -32,6 +32,7 @@ object Engine {
     private const val EN_HISTORY_FILE = "en_history.tsv"
     private const val NEXT_FILE = "next_words.tsv"
     private const val EMOJI_ASSET = "emoji.tsv"
+    private const val KATAKANA_EN_ASSET = "katakana_en.tsv"
 
     /** Android の標準バックアップに入れるファイル。 */
     val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE, NEXT_FILE)
@@ -78,7 +79,11 @@ object Engine {
     private fun loadEmoji() {
         try {
             val data = EmojiData(app.assets.open(EMOJI_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+            val kataEn = runCatching {
+                CandidateEngine.parseKatakanaEnglish(app.assets.open(KATAKANA_EN_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+            }.getOrNull()
             main.post {
+                kataEn?.let { engine.english = it }
                 emoji = data.groups
                 engine.emoji = data.byReading
             }

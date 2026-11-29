@@ -31,6 +31,10 @@ class DateEmojiSegmentTest {
         val c = e.candidates("ねこ").map { it.surface }
         assertTrue("🐱" in c && "😺" in c)
         assertTrue("2026/11/28" in e.candidates("きょう").map { it.surface })
+        e.loadKatakanaEnglish("# x\nあんどろいど\tAndroid|android\n")
+        val a = e.candidates("あんどろいど").map { it.surface }
+        assertTrue("Android" in a && "android" in a)
+        assertTrue("Android" in e.segmentCandidates("あんどろいど", 6).map { it.surface })
     }
 
     @Test

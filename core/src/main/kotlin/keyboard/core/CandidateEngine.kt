@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, NEXT, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, ENGLISH, NEXT, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -59,6 +59,14 @@ class CandidateEngine(
     }
 
     private fun isFunctionWord(w: Word): Boolean = w.surface == w.reading && w.reading in FUNCTION_WORDS
+
+    /** カタカナ語の英字表記（読み → 英字。あんどろいど → Android）。 */
+    var english: Map<String, List<String>> = emptyMap()
+
+    /** data/dictionary/katakana_en.tsv（読み<TAB>英字|英字…）を読む。 */
+    fun loadKatakanaEnglish(tsv: String) {
+        english = parseKatakanaEnglish(tsv)
+    }
 
     /** 絵文字の変換（読み → 絵文字）。 */
     var emoji: Map<String, List<String>> = emptyMap()
@@ -127,14 +135,16 @@ class CandidateEngine(
         val syms = symbols[input].orEmpty()
         val dates = DateWords.candidates(input, clock())
         val emojis = emoji[input].orEmpty()
+        val englishWords = english[input].orEmpty()
         val front = out.size.coerceAtMost(KAOMOJI_AFTER)
-        if (kaomoji.isNotEmpty() || syms.isNotEmpty() || dates.isNotEmpty() || emojis.isNotEmpty()) {
+        if (kaomoji.isNotEmpty() || syms.isNotEmpty() || dates.isNotEmpty() || emojis.isNotEmpty() || englishWords.isNotEmpty()) {
             // すでに並んだ候補のうち前の KAOMOJI_AFTER 個の後ろに、記号（「、」→ ・，、「かっこ」→ 「」（）…）と顔文字を差し込む
             val head = out.values.take(front)
             val tail = out.values.drop(front)
             out.clear()
             head.forEach { add(it) }
             dates.forEach { add(Candidate(it, n, Candidate.Kind.DATE)) }
+            englishWords.forEach { add(Candidate(it, n, Candidate.Kind.ENGLISH)) }
             syms.forEach { add(Candidate(it, n, Candidate.Kind.SYMBOL)) }
             emojis.take(EMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
             kaomoji.take(KAOMOJI_FRONT).forEach { add(Candidate(it, n, Candidate.Kind.KAOMOJI)) }
@@ -198,6 +208,7 @@ class CandidateEngine(
         if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
         words.drop(1).take(40).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
         DateWords.candidates(r, clock()).forEach { add(Candidate(it, n, Candidate.Kind.DATE)) }
+        english[r].orEmpty().forEach { add(Candidate(it, n, Candidate.Kind.ENGLISH)) }
         symbols[r].orEmpty().forEach { add(Candidate(it, n, Candidate.Kind.SYMBOL)) }
         emoji[r].orEmpty().take(EMOJI_LIMIT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
         add(Candidate(r, n, Candidate.Kind.HIRAGANA))
@@ -228,6 +239,18 @@ class CandidateEngine(
     }
 
     companion object {
+        /** katakana_en.tsv を読み → 英字の表に（重いので裏のスレッドで呼ぶ）。 */
+        fun parseKatakanaEnglish(tsv: String): Map<String, List<String>> {
+            val m = HashMap<String, List<String>>()
+            for (line in tsv.lineSequence()) {
+                if (line.isBlank() || line.startsWith("#")) continue
+                val i = line.indexOf('\t')
+                if (i <= 0) continue
+                m[line.substring(0, i)] = line.substring(i + 1).split('|').filter { it.isNotEmpty() }
+            }
+            return m
+        }
+
         private const val PREDICT_LIMIT = 10
 
         /** 前の語にくっつけて1つの文節にする語（助詞・助動詞など）。 */
