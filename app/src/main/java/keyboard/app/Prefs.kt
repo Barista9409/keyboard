@@ -110,6 +110,10 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
+    /** 確定した直後の ⌫ で、確定前の読みに戻す（オフなら ⌫ はふつうに1文字消す）。 */
+    fun undoCommit(context: Context) = sp(context).getBoolean("undo_commit", false)
+    fun setUndoCommit(context: Context, on: Boolean) = sp(context).edit().putBoolean("undo_commit", on).apply()
+
     /** 設定画面の試し打ちを、閉じたら自動で消す。 */
     fun trialAutoClear(context: Context) = sp(context).getBoolean("trial_auto_clear", true)
     fun setTrialAutoClear(context: Context, on: Boolean) = sp(context).edit().putBoolean("trial_auto_clear", on).apply()

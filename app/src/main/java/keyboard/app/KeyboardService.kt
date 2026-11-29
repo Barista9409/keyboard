@@ -504,6 +504,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     /** 確定した直後の ⌫：確定した表記を消して、読みに戻す（変換し直せる）。 */
     private fun undoCommit(): Boolean {
         val (surface, reading) = lastCommit ?: return false
+        if (!Prefs.undoCommit(this)) return false
         val ic = currentInputConnection ?: return false
         lastCommit = null
         if (ic.getTextBeforeCursor(surface.length, 0)?.toString() != surface) return false

@@ -191,6 +191,10 @@ class SettingsActivity : Activity() {
             })
             addView(divider())
             addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
+            addView(divider())
+            addView(switchRow("確定の取り消し", "確定した直後の ⌫ で、確定前の読みに戻す（オフ：⌫ は1文字消す）", Prefs.undoCommit(this@SettingsActivity)) {
+                Prefs.setUndoCommit(this@SettingsActivity, it)
+            })
         })
         col.addView(sectionTitle("コピーの履歴"))
         col.addView(card {
@@ -207,7 +211,7 @@ class SettingsActivity : Activity() {
         col.addView(sectionTitle("使い方"))
         col.addView(card {
             addView(rowText(
-                "・確定した直後に ⌫ で、確定前の読みに戻す\n" +
+                "・「確定の取り消し」がオンなら、確定した直後の ⌫ で確定前の読みに戻す\n" +
                     "・変換中の ← で前の文節だけに。← → で区切りを1文字ずつ変える\n" +
                     "・確定したあと、続きそうな言葉を候補に出す（ありがとう → ございます）\n" +
                     "・空白キーを長押しして左右になぞると、カーソルが動く\n" +
