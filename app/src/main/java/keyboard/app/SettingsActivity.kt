@@ -135,6 +135,11 @@ class SettingsActivity : Activity() {
 
     override fun onStop() {
         updater.removeListener(onUpdateState)
+        // 試し打ち：アプリを閉じたら消す（設定の別の画面を開いただけなら残す）
+        if (section == null && !openingOwnScreen && !isChangingConfigurations && Prefs.trialAutoClear(this)) {
+            trialInput.setText("")
+        }
+        openingOwnScreen = false
         super.onStop()
     }
 
@@ -405,6 +410,7 @@ class SettingsActivity : Activity() {
     private var menuAppSub: TextView? = null
 
     private fun open(s: Section) {
+        openingOwnScreen = true
         startActivity(Intent(this, SettingsActivity::class.java).putExtra(EXTRA_SECTION, s.name))
     }
 
@@ -434,6 +440,7 @@ class SettingsActivity : Activity() {
         root.addView(sectionTitle("辞書とアプリ"))
         root.addView(card {
             addView(linkRow(Section.DICT.label, "単語と顔文字の一覧・追加・取り込み") {
+                openingOwnScreen = true
                 startActivity(Intent(this@SettingsActivity, DictionaryActivity::class.java))
             })
             addView(divider())
@@ -441,8 +448,50 @@ class SettingsActivity : Activity() {
             addView(appRow)
             menuAppSub = findSubText(appRow)
         })
+        root.addView(sectionTitle("試し打ち"))
+        root.addView(trialCard())
         showMenuUpdate(updater.state)
     }
+
+    // ---- 試し打ち ----
+
+    /** 試し打ちの欄。メニューを作り直しても書いた文字が残るよう、1つだけ作って使い回す。 */
+    private val trialInput by lazy {
+        EditText(this).apply {
+            hint = "ここをタップして入力"
+            minLines = 3
+            gravity = Gravity.TOP or Gravity.START
+        }
+    }
+
+    private val trialBox by lazy {
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(trialInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, pad / 2, pad, 0) })
+            val bar = LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            bar.addView(Switch(this@SettingsActivity).apply {
+                text = "閉じたら自動で消す"
+                isChecked = Prefs.trialAutoClear(this@SettingsActivity)
+                setOnCheckedChangeListener { _, on -> Prefs.setTrialAutoClear(this@SettingsActivity, on) }
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            bar.addView(Button(this@SettingsActivity).apply {
+                text = "クリア"
+                setOnClickListener { trialInput.setText("") }
+            })
+            addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(pad, 0, pad, pad / 2) })
+        }
+    }
+
+    private fun trialCard(): View {
+        (trialBox.parent as? android.view.ViewGroup)?.removeView(trialBox)
+        return card { addView(trialBox) }
+    }
+
+    /** 設定の別の画面や辞書を開くとき（アプリを閉じたのではない）。 */
+    private var openingOwnScreen = false
 
     /** 行のタイトルの文字。 */
     private fun findTitleText(row: View): TextView? =

@@ -110,6 +110,10 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
+    /** 設定画面の試し打ちを、閉じたら自動で消す。 */
+    fun trialAutoClear(context: Context) = sp(context).getBoolean("trial_auto_clear", true)
+    fun setTrialAutoClear(context: Context, on: Boolean) = sp(context).edit().putBoolean("trial_auto_clear", on).apply()
+
     /** コピーの履歴を覚える（記号パネルの「コピー」タブ）。 */
     fun clipHistory(context: Context) = sp(context).getBoolean("clip_history", true)
     fun setClipHistory(context: Context, on: Boolean) = sp(context).edit().putBoolean("clip_history", on).apply()
