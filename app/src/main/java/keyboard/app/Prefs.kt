@@ -110,6 +110,10 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
+    /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
+    fun typo(context: Context) = sp(context).getBoolean("typo", true)
+    fun setTypo(context: Context, on: Boolean) = sp(context).edit().putBoolean("typo", on).apply()
+
     /** 確定した直後の ⌫ で、確定前の読みに戻す（オフなら ⌫ はふつうに1文字消す）。 */
     fun undoCommit(context: Context) = sp(context).getBoolean("undo_commit", false)
     fun setUndoCommit(context: Context, on: Boolean) = sp(context).edit().putBoolean("undo_commit", on).apply()

@@ -437,3 +437,15 @@ License: Creative Commons Attribution-ShareAlike 4.0 International
 もじもじでは、漢字の表記がないカタカナ語の読みと、音の近い英訳だけを取り出して
 data/dictionary/katakana_en.tsv にしています（tools/build_katakana_english.py）。
 このファイルも CC BY-SA 4.0 です。
+
+================================================================
+Tatoeba（文脈のデータ：一緒に使われやすい言葉の組み合わせ）
+https://tatoeba.org/
+================================================================
+Tatoeba の日本語の例文（jpn_sentences）を Mozc の辞書で単語に分け、
+組み合わせの回数を数えたもの（data/dictionary/context.tsv、tools/build_context_model.py）。
+例文そのものはアプリに入れていません。
+
+License: Creative Commons Attribution 2.0 France (CC BY 2.0 FR)
+https://creativecommons.org/licenses/by/2.0/fr/
+Sentences from Tatoeba (https://tatoeba.org), contributors of the Tatoeba project.

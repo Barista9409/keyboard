@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, ENGLISH, NEXT, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, ENGLISH, TYPO, NEXT, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -41,6 +41,26 @@ class CandidateEngine(
     /** 続けて確定した言葉を覚える（次の言葉の予測に使う）。 */
     fun learnNext(prev: String, surface: String) {
         if (learningEnabled) next.record(prev, surface)
+    }
+
+    /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
+    var typoEnabled = true
+
+    /** 1文字だけ直した読みに当たる、よく使う語（コストの低い順）。 */
+    private fun typoCandidates(input: String, lex: List<Lexicon>): List<Candidate> {
+        val n = input.length
+        val found = ArrayList<Pair<Word, Int>>()
+        for ((v, penalty) in Typo.variants(input)) {
+            val addsSmall = v.count { it in SMALL_VOWELS } > input.count { it in SMALL_VOWELS }
+            for (l in lex) for (w in l.lookup(v).take(3)) {
+                // ひらがなの小さい ぁぃぅぇぉ が入った表記は出さない（ありがとぅ などが出るだけなので。スマートフォン はよい）
+                if (addsSmall && w.surface.any { it in SMALL_VOWELS }) continue
+                // よく使う語に限る（語のコストで判断）。並べるのは文の始まり・終わりとのつながりも入れたコストで
+                if (w.cost + penalty <= TYPO_MAX_COST) found += w to standalone(w) + penalty
+            }
+        }
+        return found.sortedBy { it.second }.distinctBy { it.first.surface }.take(TYPO_LIMIT)
+            .map { Candidate(it.first.surface, n, Candidate.Kind.TYPO, listOf(it.first)) }
     }
 
     /**
@@ -103,6 +123,12 @@ class CandidateEngine(
     /** 予測変換（読みの続きを予測した候補）。オフのときは出さない。 */
     var predictionEnabled = true
 
+    /** 1語だけで文になるときのコスト（語のコスト＋文の始まり・終わりとのつながり）。派し より 橋 を前に。 */
+    private fun standalone(w: Word): Int {
+        val c = system ?: return w.cost
+        return w.cost + c.cost(0, w.lid) + c.cost(w.rid, 0)
+    }
+
     private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history.takeIf { learningEnabled })
 
     /** 文脈のデータ（一緒に使われやすい言葉）。 */
@@ -130,7 +156,7 @@ class CandidateEngine(
         if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
 
         // 3. 読みが同じ語（上位）
-        val exact = lex.flatMap { it.lookup(input) }.sortedBy { it.cost }.distinctBy { it.surface }
+        val exact = lex.flatMap { it.lookup(input) }.sortedBy { standalone(it) }.distinctBy { it.surface }
         exact.take(3).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
 
         // 顔文字（よく使う順に少しだけ前に出す。候補バーをスクロールしなくても見えるように）
@@ -159,6 +185,24 @@ class CandidateEngine(
         if (predictionEnabled) {
             val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
             predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
+        }
+
+        // タイプミスを直した語。打った読みに当たる語がないときは、文全体の変換のすぐ後ろに出す
+        if (typoEnabled && n >= TYPO_MIN_LENGTH) {
+            val typos = typoCandidates(input, lex)
+            if (typos.isNotEmpty()) {
+                if (exact.isEmpty() && userLexicon.lookup(input).isEmpty()) {
+                    val head = out.values.take(1)
+                    val tail = out.values.drop(1)
+                    out.clear()
+                    head.forEach { add(it) }
+                    typos.take(TYPO_FRONT).forEach { add(it) }
+                    tail.forEach { add(it) }
+                    typos.drop(TYPO_FRONT).forEach { add(it) }
+                } else {
+                    typos.forEach { add(it) }
+                }
+            }
         }
 
         // 5. ユーザー辞書（通常）
@@ -204,7 +248,7 @@ class CandidateEngine(
             if (c.surface.isNotEmpty()) out.putIfAbsent(c.surface, c)
         }
         val lex = lexicons()
-        val words = lex.flatMap { it.lookup(r) }.sortedBy { it.cost }.distinctBy { it.surface }
+        val words = lex.flatMap { it.lookup(r) }.sortedBy { standalone(it) }.distinctBy { it.surface }
         if (learningEnabled) for (s in history.recent(r)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(words.firstOrNull { it.surface == s })))
         words.take(1).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
         val best = converter?.bestPath(r).orEmpty()
@@ -226,6 +270,10 @@ class CandidateEngine(
             Candidate.Kind.KAOMOJI -> userDictionary.used(c.surface, DictGroup.KAOMOJI)
             // 日付は毎日変わるので覚えない。絵文字も読みが広いので覚えない
             Candidate.Kind.DATE, Candidate.Kind.EMOJI, Candidate.Kind.NEXT -> Unit
+            // タイプミスを直した語は、打った読みで覚える（次から同じ打ち方でも前に出る）
+            Candidate.Kind.TYPO -> c.words.firstOrNull()?.let {
+                history.record(Word(input.substring(0, c.readingLength), it.surface, it.lid, it.rid, it.cost))
+            }
             Candidate.Kind.HIRAGANA, Candidate.Kind.KATAKANA ->
                 history.record(Word(input.substring(0, c.readingLength), c.surface, Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 5000))
             else -> {
@@ -255,6 +303,13 @@ class CandidateEngine(
         }
 
         private const val PREDICT_LIMIT = 10
+
+        /** タイプミスを直すのは何文字以上か、前に出す数・全部の数、よく使う語に限るためのコストの上限。 */
+        private const val TYPO_MIN_LENGTH = 3
+        private const val SMALL_VOWELS = "ぁぃぅぇぉ"
+        private const val TYPO_FRONT = 2
+        private const val TYPO_LIMIT = 5
+        private const val TYPO_MAX_COST = 10000
 
         /** 前の語にくっつけて1つの文節にする語（助詞・助動詞など）。 */
         private val FUNCTION_WORDS = (

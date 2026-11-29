@@ -192,6 +192,10 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
             addView(divider())
+            addView(switchRow("タイプミスを直す", "濁点・小さい字の付け忘れや、フリックの向きの間違いを1文字まで直した候補も出す", Prefs.typo(this@SettingsActivity)) {
+                Prefs.setTypo(this@SettingsActivity, it)
+            })
+            addView(divider())
             addView(switchRow("確定の取り消し", "確定した直後の ⌫ で、確定前の読みに戻す（オフ：⌫ は1文字消す）", Prefs.undoCommit(this@SettingsActivity)) {
                 Prefs.setUndoCommit(this@SettingsActivity, it)
             })

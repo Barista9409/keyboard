@@ -4,10 +4,13 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
- * 変換の正解率を測る（作業用）。KEYBOARD_DICT（辞書）と EVAL_FILE（読み<TAB>正解 の行）を入れたときだけ動く。
- * CTX に context.tsv を入れると文脈のデータを使う。
+ * 変換の正解率を測る。KEYBOARD_DICT（辞書）を入れたときだけ動く（CI では毎回）。
+ * - 問題：src/test/resources/eval.tsv（読み<TAB>正解）。例文データ（Tatoeba）にない、自分で作った文
+ * - 文脈のデータ：data/dictionary/context.tsv（CTX で別のファイルにできる）
+ * - TYPO_FILE に読みを1行ずつ書くと、タイプミスの候補を表示する（作業用）
  */
 class ConversionEval {
     @Test
@@ -16,11 +19,13 @@ class ConversionEval {
         val ch = RandomAccessFile(File(path), "r").channel
         val dict = BinaryDictionary(ch.map(FileChannel.MapMode.READ_ONLY, 0, ch.size()))
         val e = CandidateEngine(system = dict)
-        System.getenv("CTX")?.let { e.context = ContextModel.parse(File(it).readText()) }
-        System.getenv("BASE")?.let { ContextModel.BASE_BONUS = it.toInt() }
+        val ctx = System.getenv("CTX")?.let { File(it) } ?: File("../data/dictionary/context.tsv")
+        if (ctx.exists()) e.context = ContextModel.parse(ctx.readText())
+        System.getenv("PERPMI")?.let { ContextModel.PER_PMI = it.toDouble() }
         System.getenv("PERLOG")?.let { ContextModel.PER_LOG = it.toDouble() }
         System.getenv("MAXB")?.let { ContextModel.MAX_BONUS = it.toInt() }
-        val cases = File(System.getenv("EVAL_FILE")).readLines().filter { it.isNotBlank() }
+        val cases = (System.getenv("EVAL_FILE")?.let { File(it).readText() }
+            ?: javaClass.getResource("/eval.tsv")!!.readText()).lines().filter { it.isNotBlank() }
         var ok = 0
         val t0 = System.nanoTime()
         for (line in cases) {
@@ -28,6 +33,11 @@ class ConversionEval {
             val got = e.candidates(r).first().surface
             if (got == want) ok++ else println("NG $r\n   want $want\n   got  $got")
         }
+        System.getenv("TYPO_FILE")?.let { File(it).readLines().filter { l -> l.isNotBlank() } }?.forEach { t ->
+            println("TYPO $t → " + e.candidates(t).take(6).joinToString(" / ") { "${it.surface}(${it.kind.name.take(3)})" })
+        }
         println("OK $ok / ${cases.size}  ${(System.nanoTime() - t0) / 1_000_000} ms")
+        // 文脈のデータを入れる前は 31 / 45。下がったら気づけるように
+        if (ctx.exists() && System.getenv("EVAL_FILE") == null) assertTrue(ok >= 37, "正解 $ok / ${cases.size}")
     }
 }

@@ -10,6 +10,8 @@ import kotlin.math.min
  * 何十万件もあるので、1つの文字列にまとめて並べ替え、二分探索で引く（メモリを使いすぎないように）。
  */
 class ContextModel private constructor(
+    private val unigrams: Map<String, Int>,
+    private val total: Double,
     private val text: String,
     private val starts: IntArray, // 各行の「語1<TAB>語2」の始まり
     private val ends: IntArray, // 「語1<TAB>語2」の終わり
@@ -34,11 +36,19 @@ class ContextModel private constructor(
         return 0
     }
 
-    /** a のあとに b が来るときに下げるコスト。 */
+    /**
+     * a のあとに b が来るときに下げるコスト。
+     * 回数そのものではなく「偶然より何倍よく一緒に出るか」（自己相互情報量）で決める。
+     * よく出る語（言う・来る など）ばかり有利にならないように。
+     */
     fun bonus(a: String, b: String): Int {
         val n = count(a, b)
         if (n <= 0) return 0
-        return min(MAX_BONUS, BASE_BONUS + (PER_LOG * ln(n.toDouble())).toInt())
+        val ca = unigrams[a] ?: return 0
+        val cb = unigrams[b] ?: return 0
+        val pmi = ln(n * total / (ca.toDouble() * cb))
+        if (pmi <= 0) return 0
+        return min(MAX_BONUS, (PER_PMI * pmi + PER_LOG * ln(n.toDouble())).toInt())
     }
 
     private fun compare(i: Int, key: String): Int {
@@ -53,14 +63,24 @@ class ContextModel private constructor(
     }
 
     companion object {
-        var BASE_BONUS = 600
-        var PER_LOG = 400.0
+        var PER_PMI = 300.0
+        var PER_LOG = 150.0
         var MAX_BONUS = 3000
 
         fun parse(tsv: String): ContextModel {
             val rows = ArrayList<Pair<String, Int>>()
+            val uni = HashMap<String, Int>()
+            var total = 1.0
             for (line in tsv.lineSequence()) {
                 if (line.isEmpty() || line.startsWith("#")) continue
+                if (line[0] == '\t') {
+                    val c = line.split('\t')
+                    if (c.size >= 3) {
+                        val v = c[2].toIntOrNull() ?: continue
+                        if (c[1] == "#total") total = v.toDouble() else uni[c[1]] = v
+                    }
+                    continue
+                }
                 val t = line.lastIndexOf('\t')
                 if (t <= 0) continue
                 rows += line.substring(0, t) to (line.substring(t + 1).toIntOrNull() ?: continue)
@@ -76,7 +96,7 @@ class ContextModel private constructor(
                 ends[i] = sb.length
                 counts[i] = c
             }
-            return ContextModel(sb.toString(), starts, ends, counts)
+            return ContextModel(uni, total, sb.toString(), starts, ends, counts)
         }
     }
 }

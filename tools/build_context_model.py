@@ -109,6 +109,7 @@ def main():
     corpus, mozc = sys.argv[1], Path(sys.argv[2])
     n, conn, lex = load(mozc)
     counts = collections.Counter()
+    unigrams = collections.Counter()
     with bz2.open(corpus, "rt", encoding="utf-8") as f:
         for k, line in enumerate(f):
             c = line.rstrip("\n").split("\t")
@@ -118,6 +119,7 @@ def main():
                 if not sent:
                     continue
                 words = segment(sent, n, conn, lex)
+                unigrams.update(words)
                 last_content, gap = None, 0
                 for a, b in zip([None] + words, words):
                     # となり合う2語：前の語に漢字かカタカナがあるもの（助詞のあとの語には付けない：は｜死 を防ぐ）
@@ -134,10 +136,14 @@ def main():
                         last_content, gap = None, 0
             if k % 20000 == 0:
                 print(f"{k} 文", file=sys.stderr)
-    print("# 語1<TAB>語2<TAB>回数。tools/build_context_model.py で作る（Tatoeba CC BY 2.0 FR を Mozc の辞書で単語に分けて数えた）")
-    for (a, b), m in sorted(counts.items(), key=lambda x: -x[1]):
-        if m >= 2:
-            print(f"{a}\t{b}\t{m}")
+    pairs = [(a, b, m) for (a, b), m in counts.items() if m >= 2]
+    used = {w for a, b, _ in pairs for w in (a, b)}
+    print("# 語1<TAB>語2<TAB>回数、語1 が空の行は語の回数。tools/build_context_model.py で作る（Tatoeba CC BY 2.0 FR を Mozc の辞書で単語に分けて数えた）")
+    print(f"\t#total\t{sum(unigrams.values())}")
+    for w in sorted(used):
+        print(f"\t{w}\t{unigrams[w]}")
+    for a, b, m in sorted(pairs, key=lambda x: -x[2]):
+        print(f"{a}\t{b}\t{m}")
 
 
 if __name__ == "__main__":

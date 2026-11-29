@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import keyboard.core.BinaryDictionary
 import keyboard.core.CandidateEngine
+import keyboard.core.ContextModel
 import keyboard.core.EmojiData
 import keyboard.core.EnglishEngine
 import keyboard.core.UserDictionary
@@ -33,6 +34,7 @@ object Engine {
     private const val NEXT_FILE = "next_words.tsv"
     private const val EMOJI_ASSET = "emoji.tsv"
     private const val KATAKANA_EN_ASSET = "katakana_en.tsv"
+    private const val CONTEXT_ASSET = "context.tsv"
 
     /** Android の標準バックアップに入れるファイル。 */
     val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE, NEXT_FILE)
@@ -82,8 +84,13 @@ object Engine {
             val kataEn = runCatching {
                 CandidateEngine.parseKatakanaEnglish(app.assets.open(KATAKANA_EN_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
             }.getOrNull()
+            // 文脈のデータ（一緒に使われやすい言葉）
+            val ctx = runCatching {
+                ContextModel.parse(app.assets.open(CONTEXT_ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+            }.onFailure { CrashLog.note(app, "文脈のデータを読めません", it) }.getOrNull()
             main.post {
                 kataEn?.let { engine.english = it }
+                ctx?.let { engine.context = it }
                 emoji = data.groups
                 engine.emoji = data.byReading
             }

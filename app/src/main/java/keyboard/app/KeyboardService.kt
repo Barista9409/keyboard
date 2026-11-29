@@ -195,6 +195,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val learning = Prefs.learning(this)
         Engine.engine.learningEnabled = learning
         Engine.engine.predictionEnabled = Prefs.prediction(this)
+        Engine.engine.typoEnabled = Prefs.typo(this)
         Engine.english.learningEnabled = learning
         composer.toggleTimeoutMs = Prefs.toggleTimeoutMs(this).toLong()
         keyboardView?.let {
