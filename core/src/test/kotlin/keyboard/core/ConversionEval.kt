@@ -33,6 +33,14 @@ class ConversionEval {
             val got = e.candidates(r).first().surface
             if (got == want) ok++ else println("NG $r\n   want $want\n   got  $got")
         }
+        // 作業用：AI（zenz）に選ばせる候補を書き出す（プロンプト<TAB>正解<TAB>候補|候補…）
+        System.getenv("ALT_OUT")?.let { out ->
+            File(out).writeText(cases.joinToString("") { line ->
+                val (r, want) = line.split('\t')
+                val alts = e.sentenceAlternatives(r).map { l -> l.joinToString("") { it.surface } }
+                "\uEE00" + KanaConvert.toKatakana(r) + "\uEE01\t" + want + "\t" + alts.joinToString("|") + "\n"
+            })
+        }
         System.getenv("TYPO_FILE")?.let { File(it).readLines().filter { l -> l.isNotBlank() } }?.forEach { t ->
             println("TYPO $t → " + e.candidates(t).take(6).joinToString(" / ") { "${it.surface}(${it.kind.name.take(3)})" })
         }

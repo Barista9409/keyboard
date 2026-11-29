@@ -43,6 +43,26 @@ class CandidateEngine(
         if (learningEnabled) next.record(prev, surface)
     }
 
+    /**
+     * 文全体の変換の「別の案」：いちばん良い並びの語を1つずつ、同じ読みの別の語に入れ替えた文。
+     * AI（zenz）にどれが自然か選んでもらうための候補（箸／橋、精度／制度 など）。
+     */
+    fun sentenceAlternatives(input: String, base: List<Word>? = null, perWord: Int = 3, limit: Int = 16): List<List<Word>> {
+        val best = base ?: converter?.bestPath(input).orEmpty()
+        if (best.isEmpty()) return emptyList()
+        val lex = lexicons()
+        val out = ArrayList<List<Word>>()
+        out += best
+        for (i in best.indices) {
+            val w = best[i]
+            val others = lex.flatMap { it.lookup(w.reading) }.sortedBy { standalone(it) }
+                .distinctBy { it.surface }.filter { it.surface != w.surface }.take(perWord)
+            for (o in others) out += best.toMutableList().also { it[i] = o }
+        }
+        // 文全体を1つにまとめた変換（文脈のデータなし）も入れる
+        return out.distinctBy { l -> l.joinToString("") { it.surface } }.take(limit)
+    }
+
     /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
     var typoEnabled = true
 
