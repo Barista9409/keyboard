@@ -105,8 +105,11 @@ class CandidateEngine(
 
     private fun lexicons(): List<Lexicon> = listOfNotNull(system, userLexicon, history.takeIf { learningEnabled })
 
+    /** 文脈のデータ（一緒に使われやすい言葉）。 */
+    var context: ContextModel? = null
+
     private val converter: Converter?
-        get() = system?.let { sys -> Converter({ lexicons() }, sys) }
+        get() = system?.let { sys -> Converter({ lexicons() }, sys, context) }
 
     fun candidates(input: String): List<Candidate> {
         if (input.isEmpty()) return emptyList()

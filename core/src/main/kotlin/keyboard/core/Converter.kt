@@ -8,10 +8,15 @@ package keyboard.core
 class Converter(
     private val lexicons: () -> List<Lexicon>,
     private val connection: Connection,
+    /** 文脈のデータ（一緒に使われやすい言葉）。なければ使わない。 */
+    private val context: ContextModel? = null,
 ) {
     private class Node(val word: Word, val start: Int, val end: Int) {
         var total = Int.MAX_VALUE
         var prev: Node? = null
+
+        /** この語までで、いちばん近い漢字・カタカナのある語（助詞を挟んだ組み合わせに使う）。 */
+        var content: String? = null
     }
 
     /** いちばん良い語の並び。辞書にない部分はひらがなのまま1文字ずつ入る。 */
@@ -30,11 +35,18 @@ class Converter(
                 if (len == 1) words += Word(reading, reading, UNKNOWN_ID, UNKNOWN_ID, UNKNOWN_COST)
                 for (w in words) {
                     val node = Node(w, i, i + len)
+                    val isContent = hasContent(w.surface)
                     for (p in ends[i]) {
-                        val t = p.total + connection.cost(p.word.rid, w.lid) + w.cost
+                        var t = p.total + connection.cost(p.word.rid, w.lid) + w.cost
+                        if (context != null && p !== bos) {
+                            t -= context.bonus(p.word.surface, w.surface)
+                            val pc = p.content
+                            if (isContent && pc != null && pc != p.word.surface) t -= context.bonus(pc, w.surface)
+                        }
                         if (t < node.total) {
                             node.total = t
                             node.prev = p
+                            node.content = if (isContent) w.surface else if (isHiragana(w.surface)) p.content else null
                         }
                     }
                     ends[i + len] += node
@@ -50,6 +62,10 @@ class Converter(
         }
         return path.asReversed()
     }
+
+    private fun hasContent(s: String) = s.any { it in '\u3400'..'\u9fff' || it in '\u30a1'..'\u30fa' || it == '々' }
+
+    private fun isHiragana(s: String) = s.all { it in '\u3041'..'\u309f' || it == 'ー' }
 
     companion object {
         /** 1語の読みの長さの上限。 */
