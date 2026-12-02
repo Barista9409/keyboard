@@ -80,11 +80,15 @@ class OtpListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (!Prefs.otpFromNotifications(this) || sbn.packageName == packageName) return
         val e = sbn.notification?.extras ?: return
-        val text = listOfNotNull(
-            e.getCharSequence(Notification.EXTRA_TITLE),
-            e.getCharSequence(Notification.EXTRA_TEXT),
-            e.getCharSequence(Notification.EXTRA_BIG_TEXT),
-        ).joinToString("\n")
+        // 本文のほか、まとめて表示された通知の行や、メッセージアプリの最新のメッセージも見る
+        val lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.toList().orEmpty()
+        val messages = runCatching {
+            @Suppress("DEPRECATION")
+            e.getParcelableArray(Notification.EXTRA_MESSAGES)?.mapNotNull { (it as? android.os.Bundle)?.getCharSequence("text") }
+        }.getOrNull().orEmpty()
+        val text = (listOfNotNull(
+            e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT),
+        ) + messages.takeLast(1) + lines.takeLast(1)).joinToString("\n")
         val code = OtpExtractor.extract(text) ?: return
         val from = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()

@@ -34,4 +34,12 @@ class OtpTest {
         assertNull(OtpExtractor.fromClipboard("12"))
         assertNull(OtpExtractor.fromClipboard("hello 123456"))
     }
+
+    @Test
+    fun rakutenCard() {
+        // 楽天カードの SMS：「入力内容は」のあとの 8 桁。電話番号（0570-66-6910）は選ばない
+        val t = "【楽天カード】金額5,800JPY、入力内容は99090176 。不審な場合はTEL:0570-66-6910 へご連絡下さい。"
+        kotlin.test.assertEquals("99090176", OtpExtractor.extract(t))
+        kotlin.test.assertEquals("10499589", OtpExtractor.extract("【楽天カード】金額0JPY、入力内容は10499589 。不審な場合はTEL:0570-66-6910 へご連絡下さい。"))
+    }
 }

@@ -8,7 +8,8 @@ package keyboard.core
 object OtpExtractor {
     private val KEYWORDS = listOf(
         "認証", "確認コード", "確認番号", "コード", "暗証", "ワンタイム", "パスワード", "パスコード", "セキュリティ",
-        "本人確認", "ログイン", "code", "otp", "pin", "passcode", "verification", "security", "one-time", "one time",
+        "本人確認", "ログイン", "入力内容", "入力番号", "承認番号", "確認用", "ワンタイム", "番号は",
+        "code", "otp", "pin", "passcode", "verification", "security", "one-time", "one time",
     )
 
     // 4〜8 桁（「123 456」「123-456」のような区切り1つも可）。前後が数字・英字に続かないもの
