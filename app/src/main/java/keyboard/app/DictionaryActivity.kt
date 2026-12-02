@@ -74,6 +74,8 @@ class DictionaryActivity : Activity() {
         kaomojiTab = Button(this).apply { text = DictGroup.KAOMOJI.label; setOnClickListener { selectGroup(DictGroup.KAOMOJI) } }
         tabs.addView(normalTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         tabs.addView(kaomojiTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        tabs.addView(Button(this).apply { text = "学習"; setOnClickListener { learnedDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        tabs.addView(Button(this).apply { text = "消した候補"; setOnClickListener { blockedDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         col.addView(tabs)
 
         col.addView(EditText(this).apply {
@@ -347,6 +349,79 @@ class DictionaryActivity : Activity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    // ---- 学習・消した候補 ----
+
+    /** 検索できる一覧のダイアログ。タップで onTap（項目の番号）。 */
+    private fun listDialog(title: String, empty: String, items: List<String>, onTap: (Int, AlertDialog) -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val search = EditText(this).apply { hint = "🔍 検索"; setSingleLine() }
+        var shown = items.indices.toList()
+        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, items.toMutableList())
+        val list = ListView(this).apply { this.adapter = adapter }
+        box.addView(search)
+        box.addView(list, LinearLayout.LayoutParams(MATCH_PARENT, (360 * dp).toInt()))
+        val d = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(if (items.isEmpty()) empty else null)
+            .setView(box)
+            .setNegativeButton("閉じる", null)
+            .show()
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString().orEmpty()
+                shown = items.indices.filter { q.isEmpty() || items[it].contains(q) }
+                adapter.clear()
+                adapter.addAll(shown.map { items[it] })
+            }
+        })
+        list.setOnItemClickListener { _, _, pos, _ -> onTap(shown[pos], d) }
+    }
+
+    /** 覚えた変換の一覧。タップで1つずつ消す。 */
+    private fun learnedDialog() {
+        val learned = Engine.history.list()
+        listDialog(
+            "学習（${learned.size} 件・タップで消す）",
+            "まだ何も覚えていません",
+            learned.map { (r, s, c) -> "$s　←　$r（${c}回）" },
+        ) { i, d ->
+            val (r, s, _) = learned[i]
+            AlertDialog.Builder(this)
+                .setMessage("「$s」（$r）を学習から消しますか？")
+                .setPositiveButton("消す") { _, _ ->
+                    Engine.history.remove(r, s)
+                    Engine.saveNow()
+                    d.dismiss()
+                    learnedDialog()
+                }
+                .setNegativeButton("キャンセル", null)
+                .show()
+        }
+    }
+
+    /** 候補の長押しで消した表記の一覧。タップで戻す。 */
+    private fun blockedDialog() {
+        val blocked = Engine.engine.blocked.toList()
+        listDialog(
+            "消した候補（${blocked.size} 件・タップで戻す）",
+            "変換の候補を長押しすると、その候補を消せます",
+            blocked,
+        ) { i, d ->
+            AlertDialog.Builder(this)
+                .setMessage("「${blocked[i]}」を候補に戻しますか？")
+                .setPositiveButton("戻す") { _, _ ->
+                    Engine.engine.blocked.remove(blocked[i])
+                    Engine.saveNow()
+                    d.dismiss()
+                    blockedDialog()
+                }
+                .setNegativeButton("キャンセル", null)
+                .show()
+        }
+    }
 
     override fun onPause() {
         Engine.saveNow()

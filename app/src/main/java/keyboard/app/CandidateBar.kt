@@ -20,7 +20,26 @@ class CandidateBar(
     context: Context,
     private val onSelect: (Int) -> Unit,
     private val onToggleExpand: () -> Unit,
+    /** 候補の長押し（候補から消す）。 */
+    private val onLongPress: (Int) -> Unit = {},
 ) : View(context) {
+    private var longPressed = false
+    private val longPressRunnable = Runnable {
+        if (dragging) return@Runnable
+        val i = hitIndex(downX, downY)
+        if (i >= 0) {
+            longPressed = true
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            onLongPress(i)
+        }
+    }
+
+    private fun hitIndex(ex: Float, ey: Float): Int {
+        if (ex >= width - buttonWidth) return -1
+        val x = if (expanded) ex else ex + scroll
+        val y = if (expanded) ey + scroll else ey
+        return cells.indexOfFirst { it.contains(x, y) }
+    }
     private val density = resources.displayMetrics.density
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Theme.text }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -167,16 +186,22 @@ class CandidateBar(
                 downY = e.y
                 downScroll = scroll
                 dragging = false
+                longPressed = false
+                postDelayed(longPressRunnable, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> {
                 val d = if (expanded) downY - e.y else downX - e.x
-                if (!dragging && abs(d) > touchSlop) dragging = true
+                if (!dragging && abs(d) > touchSlop) {
+                    dragging = true
+                    removeCallbacks(longPressRunnable)
+                }
                 if (dragging) {
                     scroll = (downScroll + d).coerceIn(0f, maxScroll())
                     invalidate()
                 }
             }
-            MotionEvent.ACTION_UP -> if (!dragging) {
+            MotionEvent.ACTION_CANCEL -> removeCallbacks(longPressRunnable)
+            MotionEvent.ACTION_UP -> if (!dragging && !longPressed.also { removeCallbacks(longPressRunnable) }) {
                 if (e.x >= width - buttonWidth) {
                     if (e.y <= barHeight) onToggleExpand()
                 } else {

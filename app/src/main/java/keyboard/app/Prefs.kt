@@ -110,6 +110,10 @@ object Prefs {
 
     // ---- パスワード入力 ----
 
+    /** 変換に絵文字（🐱 や絵文字入りの顔文字）を出す。 */
+    fun emojiInConversion(context: Context) = sp(context).getBoolean("emoji_in_conversion", false)
+    fun setEmojiInConversion(context: Context, on: Boolean) = sp(context).edit().putBoolean("emoji_in_conversion", on).apply()
+
     /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
     fun typo(context: Context) = sp(context).getBoolean("typo", true)
     fun setTypo(context: Context, on: Boolean) = sp(context).edit().putBoolean("typo", on).apply()

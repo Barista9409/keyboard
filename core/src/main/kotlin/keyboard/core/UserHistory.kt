@@ -46,6 +46,20 @@ class UserHistory(private val max: Int = 3000) : Lexicon {
         entries.clear()
     }
 
+    /** 覚えた表記の一覧（読み・表記・使った回数）。最近使った順。 */
+    fun list(): List<Triple<String, String, Int>> =
+        entries.values.sortedByDescending { it.last }.map { Triple(it.reading, it.surface, it.count) }
+
+    /** 覚えた表記を1つ消す。 */
+    fun remove(reading: String, surface: String): Boolean = entries.remove(key(reading, surface)) != null
+
+    /** 表記が surface の覚えたものを全部消す。 */
+    fun removeSurface(surface: String): Int {
+        val keys = entries.filterValues { it.surface == surface }.keys.toList()
+        keys.forEach { entries.remove(it) }
+        return keys.size
+    }
+
     /** 読みが maxReading 文字より長い覚えた表記（前に確定した長い文）を消す。消した数を返す。 */
     fun removeLong(maxReading: Int): Int {
         val keys = entries.filterValues { it.reading.length > maxReading }.keys.toList()

@@ -36,7 +36,13 @@ class CandidateEngine(
     /** 確定したあとに出す「次の言葉」の候補。予測変換がオフなら出さない。 */
     fun nextCandidates(prev: String): List<Candidate> =
         if (!predictionEnabled) emptyList()
-        else next.predict(prev, learningEnabled).map { Candidate(it, 0, Candidate.Kind.NEXT) }
+        else next.predict(prev, learningEnabled).map { Candidate(it, 0, Candidate.Kind.NEXT) }.filter { visible(it) }
+
+    /** 候補を消す：学習から消し、これからは出さない。 */
+    fun block(surface: String) {
+        history.removeSurface(surface)
+        blocked += surface
+    }
 
     /** 続けて確定した言葉を覚える（次の言葉の予測に使う）。 */
     fun learnNext(prev: String, surface: String) {
@@ -111,6 +117,20 @@ class CandidateEngine(
 
     /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
     var typoEnabled = true
+
+    /** 候補から消した表記（長押しで消したもの。辞書の画面で戻せる）。 */
+    val blocked: MutableSet<String> = LinkedHashSet()
+
+    /** 変換に絵文字（🐱 や、絵文字の入った顔文字）を出すか。 */
+    var emojiInConversion = false
+
+    /** 出さない候補を除く（消した候補、オフのときは絵文字入り）。ひらがな・カタカナはいつも残す。 */
+    private fun visible(c: Candidate): Boolean {
+        if (c.kind == Candidate.Kind.HIRAGANA || c.kind == Candidate.Kind.KATAKANA) return true
+        if (c.surface in blocked) return false
+        if (!emojiInConversion && hasEmoji(c.surface)) return false
+        return true
+    }
 
     /** 1文字だけ直した読みに当たる、よく使う語（コストの低い順）。 */
     private fun typoCandidates(input: String, lex: List<Lexicon>): List<Candidate> {
@@ -245,7 +265,7 @@ class CandidateEngine(
         val kaomoji = userDictionary.kaomojiFor(input)
         val syms = symbols[input].orEmpty()
         val dates = DateWords.candidates(input, clock())
-        val emojis = emoji[input].orEmpty()
+        val emojis = if (emojiInConversion) emoji[input].orEmpty() else emptyList()
         val englishWords = english[input].orEmpty()
         val front = out.size.coerceAtMost(KAOMOJI_AFTER)
         if (kaomoji.isNotEmpty() || syms.isNotEmpty() || dates.isNotEmpty() || emojis.isNotEmpty() || englishWords.isNotEmpty()) {
@@ -326,7 +346,7 @@ class CandidateEngine(
         // 8. ひらがな・カタカナ
         add(Candidate(input, n, Candidate.Kind.HIRAGANA))
         add(Candidate(KanaConvert.toKatakana(input), n, Candidate.Kind.KATAKANA))
-        return out.values.toList()
+        return out.values.filter { visible(it) }
     }
 
     /**
@@ -353,7 +373,7 @@ class CandidateEngine(
         emoji[r].orEmpty().take(EMOJI_LIMIT).forEach { add(Candidate(it, n, Candidate.Kind.EMOJI)) }
         add(Candidate(r, n, Candidate.Kind.HIRAGANA))
         add(Candidate(KanaConvert.toKatakana(r), n, Candidate.Kind.KATAKANA))
-        return out.values.toList()
+        return out.values.filter { visible(it) }
     }
 
     /** 候補を確定したときに呼ぶ（学習する）。 */
@@ -397,6 +417,17 @@ class CandidateEngine(
         }
 
         private const val PREDICT_LIMIT = 10
+
+        /** 絵文字（サロゲートペアの絵文字・異体字セレクタ付き）が入っているか。★♪ のような記号は含めない。 */
+        fun hasEmoji(s: String): Boolean {
+            var i = 0
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                if (cp in 0x1F000..0x1FAFF || cp == 0xFE0F || cp in 0x1F1E6..0x1F1FF) return true
+                i += Character.charCount(cp)
+            }
+            return false
+        }
 
         /** 予測に出す語の長さの上限（表記の文字数）と、打った読みより何文字長い読みまでか。 */
         private const val MAX_PREDICT_SURFACE = 10

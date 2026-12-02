@@ -28,6 +28,7 @@ class DateEmojiSegmentTest {
         assertEquals(listOf("🐱", "😺"), data.byReading["ねこ"])
         assertEquals(listOf("顔", "動物", "旗"), data.groups.map { it.first })
         e.emoji = data.byReading
+        e.emojiInConversion = true
         val c = e.candidates("ねこ").map { it.surface }
         assertTrue("🐱" in c && "😺" in c)
         assertTrue("2026/11/28" in e.candidates("きょう").map { it.surface })

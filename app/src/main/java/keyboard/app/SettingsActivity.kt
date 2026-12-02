@@ -192,6 +192,10 @@ class SettingsActivity : Activity() {
             addView(divider())
             addView(linkRow("学習をリセット", "覚えた変換・英単語と顔文字を使った回数を消す") { confirmResetLearning() })
             addView(divider())
+            addView(switchRow("変換に絵文字を出す", "オフ：🐱 や、絵文字の入った顔文字を変換の候補に出さない（記号の絵文字パネルは使える）", Prefs.emojiInConversion(this@SettingsActivity)) {
+                Prefs.setEmojiInConversion(this@SettingsActivity, it)
+            })
+            addView(divider())
             addView(switchRow("タイプミスを直す", "濁点・小さい字の付け忘れや、フリックの向きの間違いを1文字まで直した候補も出す", Prefs.typo(this@SettingsActivity)) {
                 Prefs.setTypo(this@SettingsActivity, it)
             })

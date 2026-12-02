@@ -42,4 +42,19 @@ class NextWordTest {
         assertTrue("今日はいい天気ですね本当に" !in c)
         assertEquals(1, h.removeLong(CandidateEngine.MAX_LEARN_SENTENCE))
     }
+
+    @Test
+    fun blockAndEmojiFilter() {
+        val h = UserHistory()
+        h.record(Word("ねこ", "猫", Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 100))
+        val e = CandidateEngine(history = h, userDictionary = UserDictionary())
+        e.emoji = mapOf("ねこ" to listOf("🐱"))
+        assertTrue("🐱" !in e.candidates("ねこ").map { it.surface }) // 既定は絵文字を出さない
+        e.emojiInConversion = true
+        assertTrue("🐱" in e.candidates("ねこ").map { it.surface })
+        e.block("猫")
+        assertTrue("猫" !in e.candidates("ねこ").map { it.surface })
+        assertTrue(h.list().isEmpty()) // 学習からも消える
+        assertTrue(CandidateEngine.hasEmoji("(^^)🌸") && !CandidateEngine.hasEmoji("★♪(^^)"))
+    }
 }
