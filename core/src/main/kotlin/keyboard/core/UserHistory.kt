@@ -46,6 +46,13 @@ class UserHistory(private val max: Int = 3000) : Lexicon {
         entries.clear()
     }
 
+    /** 読みが maxReading 文字より長い覚えた表記（前に確定した長い文）を消す。消した数を返す。 */
+    fun removeLong(maxReading: Int): Int {
+        val keys = entries.filterValues { it.reading.length > maxReading }.keys.toList()
+        keys.forEach { entries.remove(it) }
+        return keys.size
+    }
+
     /** 保存用の文字列（1行1語）。 */
     fun serialize(): String = buildString {
         for (e in entries.values.sortedBy { it.last }) {

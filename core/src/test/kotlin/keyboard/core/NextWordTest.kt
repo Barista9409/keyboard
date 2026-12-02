@@ -30,4 +30,16 @@ class NextWordTest {
         e.predictionEnabled = false
         assertTrue(e.nextCandidates("ありがとう").isEmpty())
     }
+
+    @Test
+    fun longSentencesAreNotPredicted() {
+        val h = UserHistory()
+        h.record(Word("きょうはいいてんきですねほんとうに", "今日はいい天気ですね本当に", Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 100))
+        h.record(Word("きょうと", "京都", Converter.UNKNOWN_ID, Converter.UNKNOWN_ID, 100))
+        val e = CandidateEngine(history = h, userDictionary = UserDictionary())
+        val c = e.candidates("きょう").map { it.surface }
+        assertTrue("京都" in c)
+        assertTrue("今日はいい天気ですね本当に" !in c)
+        assertEquals(1, h.removeLong(CandidateEngine.MAX_LEARN_SENTENCE))
+    }
 }

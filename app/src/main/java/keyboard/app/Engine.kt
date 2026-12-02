@@ -67,6 +67,8 @@ object Engine {
         app = context.applicationContext
         try {
             readFile(HISTORY_FILE)?.let { history.load(it) }
+            // 前の版で覚えた長い文は消す（予測に長い文が出ないように）
+            history.removeLong(CandidateEngine.MAX_LEARN_SENTENCE)
             readFile(NEXT_FILE)?.let { engine.next.load(it) }
         } catch (e: Exception) {
             CrashLog.note(app, "学習データを読めません", e)

@@ -263,9 +263,17 @@ class CandidateEngine(
         }
 
         // 4. 予測（覚えた語を先に）
-        if (learningEnabled && predictionEnabled) for (w in history.recentPrefix(input, 5)) add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
+        // 長すぎる予測（曲名のような長い語句、前に確定した長い文）は出さない
+        fun shortEnough(w: Word) = w.surface.length <= MAX_PREDICT_SURFACE && w.reading.length <= n + MAX_PREDICT_EXTRA &&
+            !PHRASE.containsMatchIn(w.surface) && !(w.lid == PROPER_GENERAL_ID && w.surface.length >= 5)
+        if (learningEnabled && predictionEnabled) {
+            for (w in history.recentPrefix(input, 20).filter { shortEnough(it) }.take(5)) {
+                add(Candidate(w.surface, n, Candidate.Kind.PREDICTION, listOf(w.copy(reading = w.reading))))
+            }
+        }
         if (predictionEnabled) {
-            val predicted = (system?.predict(input, PREDICT_LIMIT).orEmpty() + userLexicon.predict(input, 5)).sortedBy { it.cost }
+            val predicted = (system?.predict(input, PREDICT_LIMIT * 3).orEmpty().filter { shortEnough(it) }.take(PREDICT_LIMIT) +
+                userLexicon.predict(input, 5)).sortedBy { it.cost }
             predicted.forEach { add(Candidate(it.surface, n, Candidate.Kind.PREDICTION, listOf(it))) }
         }
 
@@ -366,7 +374,8 @@ class CandidateEngine(
                 // 文全体なら、文全体の表記と、語ごとの表記の両方を覚える
                 val reading = input.substring(0, c.readingLength)
                 val first = c.words.firstOrNull()
-                if (c.words.size > 1 || first == null || first.reading != reading) {
+                // 文全体の表記を覚えるのは短いものだけ（長い文が予測に出てこないように）
+                if ((c.words.size > 1 || first == null || first.reading != reading) && reading.length <= MAX_LEARN_SENTENCE) {
                     history.record(Word(reading, c.surface, first?.lid ?: Converter.UNKNOWN_ID, c.words.lastOrNull()?.rid ?: Converter.UNKNOWN_ID, c.words.sumOf { it.cost }.coerceAtMost(30000)))
                 }
                 c.words.forEach { history.record(it) }
@@ -388,6 +397,19 @@ class CandidateEngine(
         }
 
         private const val PREDICT_LIMIT = 10
+
+        /** 予測に出す語の長さの上限（表記の文字数）と、打った読みより何文字長い読みまでか。 */
+        private const val MAX_PREDICT_SURFACE = 10
+        private const val MAX_PREDICT_EXTRA = 6
+
+        /** 文全体の表記を覚える読みの長さの上限。 */
+        const val MAX_LEARN_SENTENCE = 12
+
+        /** 「二十四時間の情事」のような、助詞で語をつないだ長い語句（題名など）。 */
+        private val PHRASE = Regex("""[^ぁ-ゖ][のをがとにへ][^ぁ-ゖ].{2,}|.{2,}[^ぁ-ゖ][のをがとにへ][^ぁ-ゖ]""")
+
+        /** 固有名詞・一般（番組名・商品名など。長いものは予測に出さない）。 */
+        private const val PROPER_GENERAL_ID = 1920
         private const val ARABIC_ID = 2044
         private const val KANJI_NUMBER_ID = 2046
 
