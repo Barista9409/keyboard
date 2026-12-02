@@ -143,6 +143,10 @@ class ConversionTest {
         val ud = UserDictionary().apply { loadBuiltinKaomoji("(^^)\tわら\t笑\tx\n(≧▽≦)\tわら\t笑\tx\n") }
         val e2 = CandidateEngine(system = dict, userDictionary = ud)
         assertEquals(3, e2.candidates("わら").indexOfFirst { it.kind == Candidate.Kind.KAOMOJI })
+        // 数＋名詞（1強化・市強化 にしない）と、ふつうの語はそのまま
+        for ((r, want) in listOf("いちきょうか" to "一教科", "ごきょうか" to "五教科", "いちだんらく" to "一段落", "にほん" to "日本", "いちば" to "市場")) {
+            assertEquals(want, engine.candidates(r).first().surface, r)
+        }
         // 区切りの初めの位置は文節（助詞までまとめる）
         assertEquals(4, engine.firstSegmentLength("きょうはいいてんきです")) // 今日は｜いい天気です
         assertEquals(4, engine.firstSegmentLength("わたしのなまえはなかのです")) // 私の｜名前は…

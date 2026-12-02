@@ -63,6 +63,52 @@ class CandidateEngine(
         return out.distinctBy { l -> l.joinToString("") { it.surface } }.take(limit)
     }
 
+    /**
+     * 読みが「数＋名詞1語」のときの候補（漢数字・アラビア数字）。いちきょうか → 一教科・1教科。
+     * 数の読みは辞書の「数」の語で、名詞は一般の名詞か助数詞。
+     */
+    private fun numberNounCandidates(input: String, lex: List<Lexicon>): List<Candidate> {
+        val n = input.length
+        for (len in minOf(n - 2, 10) downTo 1) {
+            val nums = lex.flatMap { it.lookup(input.substring(0, len)) }.filter { it.lid in Converter.NUMBER_IDS }
+            if (nums.isEmpty()) continue
+            val nouns = lex.flatMap { it.lookup(input.substring(len)) }
+                .filter { it.lid == Converter.UNKNOWN_ID || it.lid in COUNTER_IDS }
+                .sortedBy { it.cost }.distinctBy { it.surface }.take(1)
+            if (nouns.isEmpty()) continue
+            val kanji = nums.filter { it.lid == KANJI_NUMBER_ID }.minByOrNull { it.cost }
+            val arabic = nums.filter { it.lid == ARABIC_ID }.minByOrNull { it.cost }
+            return nouns.flatMap { noun -> listOfNotNull(kanji, arabic).map { num -> listOf(num, noun) } }
+                .map { Candidate(it.joinToString("") { w -> w.surface }, n, Candidate.Kind.CONVERSION, it) }
+        }
+        return emptyList()
+    }
+
+    /** 語の並びのコスト（文の始まり・終わりとのつながりを含む）。 */
+    private fun pathCost(words: List<Word>): Int {
+        val c = system ?: return words.sumOf { it.cost }
+        var t = 0
+        var rid = 0
+        for (w in words) {
+            t += c.cost(rid, w.lid) + w.cost
+            rid = w.rid
+        }
+        return t + c.cost(rid, 0)
+    }
+
+    /** 文の中の数を、アラビア数字 ↔ 漢数字 に入れ替えた並び（入れ替えられる数がなければ null）。 */
+    private fun numberStyleVariant(path: List<Word>, lex: List<Lexicon>): List<Word>? {
+        var changed = false
+        val out = path.map { w ->
+            if (w.lid !in Converter.NUMBER_IDS) return@map w
+            val want = if (w.lid == ARABIC_ID) KANJI_NUMBER_ID else ARABIC_ID
+            val o = lex.flatMap { it.lookup(w.reading) }.filter { it.lid == want }.minByOrNull { it.cost } ?: return@map w
+            changed = true
+            o
+        }
+        return out.takeIf { changed }
+    }
+
     /** タイプミスの許容（1文字だけ違う読みの語も候補に出す）。 */
     var typoEnabled = true
 
@@ -173,7 +219,23 @@ class CandidateEngine(
         // 2. 文全体の変換
         val conv = converter
         val best = conv?.bestPath(input).orEmpty()
-        if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
+        // 数＋名詞（いち＋きょうか → 一教科・1教科）。文全体の変換が数で始まっていなければ、いちばん前に出す
+        val counted = numberNounCandidates(input, lex)
+        val startsWithNumber = best.firstOrNull()?.lid in Converter.NUMBER_IDS
+        // 比べる相手は、数の品詞で始まる語（読みの怪しい 一橋家 など）を除いた1語
+        val plainExact = lex.flatMap { it.lookup(input) }.filter { it.lid !in Converter.NUMBER_IDS }
+        val exactBest = plainExact.minOfOrNull { standalone(it) } ?: Int.MAX_VALUE
+        if (!startsWithNumber && counted.isNotEmpty()) {
+            // 「五教科」のように数で始まる1語が辞書にあり、ほかの同じ読みの語よりよく使うなら、それを先に
+            val numeric = plainExact.filter { it.surface.first() in NUMERALS }.minByOrNull { standalone(it) }
+            if (numeric != null && standalone(numeric) <= exactBest) add(Candidate(numeric.surface, n, Candidate.Kind.WORD, listOf(numeric)))
+            if (pathCost(counted.first().words) < exactBest) counted.forEach { add(it) }
+        }
+        if (best.isNotEmpty()) {
+            add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
+            // 数の書き方を変えた案（1教科 ↔ 一教科）
+            numberStyleVariant(best, lex)?.let { add(Candidate(it.joinToString("") { w -> w.surface }, n, Candidate.Kind.CONVERSION, it)) }
+        }
 
         // 3. 読みが同じ語（上位）
         val exact = lex.flatMap { it.lookup(input) }.sortedBy { standalone(it) }.distinctBy { it.surface }
@@ -224,6 +286,9 @@ class CandidateEngine(
                 }
             }
         }
+
+        // 数＋名詞（前に出さなかったとき）
+        counted.forEach { add(it) }
 
         // 5. ユーザー辞書（通常）
         userLexicon.lookup(input).forEach { add(Candidate(it.surface, n, Candidate.Kind.USER, listOf(it))) }
@@ -323,6 +388,13 @@ class CandidateEngine(
         }
 
         private const val PREDICT_LIMIT = 10
+        private const val ARABIC_ID = 2044
+        private const val KANJI_NUMBER_ID = 2046
+
+        /** 助数詞の品詞ID（Mozc の id.def：名詞,接尾,助数詞）。 */
+        private val COUNTER_IDS = 2011..2019
+
+        private const val NUMERALS = "0123456789一二三四五六七八九十百千万壱弐参"
 
         /** タイプミスを直すのは何文字以上か、前に出す数・全部の数、よく使う語に限るためのコストの上限。 */
         private const val TYPO_MIN_LENGTH = 3

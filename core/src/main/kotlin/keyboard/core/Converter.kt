@@ -38,6 +38,8 @@ class Converter(
                     val isContent = hasContent(w.surface)
                     for (p in ends[i]) {
                         var t = p.total + connection.cost(p.word.rid, w.lid) + w.cost
+                        // 数のすぐあとに「強化」「確認」のような動作の名詞（サ変名詞）は来にくい（1強化 → 1教科）
+                        if (p.word.rid in NUMBER_IDS && w.lid == SAHEN_NOUN_ID) t += NUMBER_SAHEN_PENALTY
                         if (context != null && p !== bos) {
                             t -= context.bonus(p.word.surface, w.surface)
                             val pc = p.content
@@ -73,6 +75,11 @@ class Converter(
 
         /** 1つの読みからラティスに入れる語の数の上限（速さのため）。 */
         private const val PER_READING = 30
+
+        /** 数（アラビア数字・漢数字）とサ変接続の名詞の品詞ID（Mozc の id.def）。 */
+        val NUMBER_IDS = setOf(2044, 2046)
+        const val SAHEN_NOUN_ID = 1841
+        private const val NUMBER_SAHEN_PENALTY = 3000
 
         /** 名詞・一般の品詞ID（辞書にない文字・ユーザー辞書の語に使う）。 */
         const val UNKNOWN_ID = 1851
