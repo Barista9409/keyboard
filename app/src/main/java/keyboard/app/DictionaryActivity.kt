@@ -25,6 +25,7 @@ import android.widget.ListView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import keyboard.core.CandidateEngine
 import keyboard.core.DictEntry
 import keyboard.core.DictGroup
 
@@ -114,11 +115,36 @@ class DictionaryActivity : Activity() {
         buttons.addView(Button(this).apply { text = "貼り付け"; setOnClickListener { ifReady { importDialog() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         buttons.addView(Button(this).apply { text = "ファイル"; setOnClickListener { ifReady { pickFile() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         buttons.addView(Button(this).apply { text = "書き出し"; setOnClickListener { export() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        buttons.addView(Button(this).apply { text = "選んで消す"; setOnClickListener { ifReady { setSelecting(true) } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         col.addView(buttons)
+
+        // 選んで消すときの操作（まとめて選ぶ・消す・やめる）
+        selectBar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val pick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        pick.addView(Button(this).apply { text = "長い文を選ぶ"; setOnClickListener { pickLong() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        pick.addView(Button(this).apply { text = "絵文字入りを選ぶ"; setOnClickListener { pickEmoji() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        pick.addView(Button(this).apply { text = "全部／解除"; setOnClickListener { pickAll() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        selectBar.addView(pick)
+        val act = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        deleteButton = Button(this).apply { text = "選んだ 0 件を消す"; setOnClickListener { deleteChosen() } }
+        act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        selectBar.addView(act)
+        col.addView(selectBar)
 
         col.addView(ListView(this).apply {
             adapter = this@DictionaryActivity.adapter
-            setOnItemClickListener { _, _, pos, _ -> ifReady { editDialog(rows[pos]) } }
+            setOnItemClickListener { _, _, pos, _ ->
+                ifReady {
+                    if (selecting) {
+                        val e = rows[pos]
+                        if (!chosen.remove(e)) chosen += e
+                        updateChosen()
+                    } else {
+                        editDialog(rows[pos])
+                    }
+                }
+            }
         }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
 
         setContentView(col)
@@ -350,6 +376,66 @@ class DictionaryActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    // ---- 選んで消す ----
+
+    private var selecting = false
+    private val chosen = LinkedHashSet<DictEntry>()
+    private lateinit var selectBar: LinearLayout
+    private lateinit var deleteButton: Button
+
+    private fun setSelecting(on: Boolean) {
+        selecting = on
+        chosen.clear()
+        selectBar.visibility = if (on) View.VISIBLE else View.GONE
+        updateChosen()
+    }
+
+    private fun updateChosen() {
+        deleteButton.text = "選んだ ${chosen.size} 件を消す"
+        adapter.notifyDataSetChanged()
+    }
+
+    /** 今の一覧（検索・カテゴリで絞った中）から、長い文を全部選ぶ。長さは選ぶ。 */
+    private fun pickLong() {
+        val lengths = listOf(10, 15, 20, 30)
+        AlertDialog.Builder(this)
+            .setTitle("何文字以上を選びますか")
+            .setItems(lengths.map { n -> "$n 文字以上（${rows.count { it.word.length >= n }} 件）" }.toTypedArray()) { _, i ->
+                chosen += rows.filter { it.word.length >= lengths[i] }
+                updateChosen()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
+    private fun pickEmoji() {
+        val list = rows.filter { CandidateEngine.hasEmoji(it.word) }
+        chosen += list
+        updateChosen()
+        toast("絵文字入りを ${list.size} 件選びました")
+    }
+
+    private fun pickAll() {
+        if (rows.all { it in chosen }) chosen.removeAll(rows.toSet()) else chosen += rows
+        updateChosen()
+    }
+
+    /** 選んだものを消す（最初から入っているものは非表示にする）。 */
+    private fun deleteChosen() {
+        if (chosen.isEmpty()) return toast("消すものを選んでください")
+        val builtin = chosen.count { it.builtin }
+        AlertDialog.Builder(this)
+            .setMessage("選んだ ${chosen.size} 件を消しますか？" + if (builtin > 0) "\n（最初から入っている $builtin 件は非表示にします）" else "")
+            .setPositiveButton("消す") { _, _ ->
+                for (e in chosen.toList()) if (e.builtin) e.hidden = true else dict.remove(e)
+                toast("${chosen.size} 件を消しました")
+                setSelecting(false)
+                changed()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
     // ---- 学習・消した候補 ----
 
     /** 検索できる一覧のダイアログ。タップで onTap（項目の番号）。 */
@@ -445,7 +531,8 @@ class DictionaryActivity : Activity() {
             val star = if (e.favorite) "★ " else ""
             val count = if (e.count > 0) "　使用 ${e.count}" else ""
             val cat = if (e.group == DictGroup.KAOMOJI) "　[${e.category}]" else ""
-            v.text = "$star${e.word}\n${e.readings.joinToString(" ").ifEmpty { "（読みなし）" }}$cat$count${if (e.hidden) "　非表示" else ""}"
+            val box = if (selecting) (if (e in chosen) "☑ " else "☐ ") else ""
+            v.text = "$box$star${e.word}\n${e.readings.joinToString(" ").ifEmpty { "（読みなし）" }}$cat$count${if (e.hidden) "　非表示" else ""}"
             v.setTextColor(if (e.hidden) Color.GRAY else UiColors.text)
             return v
         }
