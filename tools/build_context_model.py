@@ -144,10 +144,14 @@ def count_chunk(lines):
 
 
 def read_corpus(path):
-    """Tatoeba の jpn_sentences.tsv.bz2（3列目が文）か、1行1文のテキスト（.txt か .txt.bz2）。"""
+    """Tatoeba の jpn_sentences.tsv.bz2（3列目が文）か、1行1文のテキスト（.txt か .txt.bz2）。
+    HOLDOUT=10 なら、10文に1文をテスト用に残して使わない（正解率を公平に測るため）。"""
+    holdout = int(os.environ.get("HOLDOUT", "0"))
     opener = bz2.open if path.endswith(".bz2") else open
     with opener(path, "rt", encoding="utf-8") as f:
-        for line in f:
+        for k, line in enumerate(f):
+            if holdout and k % holdout == 0:
+                continue
             line = line.rstrip("\n")
             if ".tsv" in path:
                 c = line.split("\t")
@@ -169,14 +173,19 @@ def chunks(it, size):
 
 
 def main():
-    mozc, corpora = sys.argv[1], sys.argv[2:]
+    mozc, args = sys.argv[1], sys.argv[2:]
+    # 「ファイル*重み」で、そのコーパスの回数を重み倍にして足す（例：jpn.tsv.bz2*5 で会話の例文を5倍に）
+    corpora = [(a.rsplit("*", 1)[0], int(a.rsplit("*", 1)[1])) if "*" in a else (a, 1) for a in args]
     min_count = int(os.environ.get("MIN_COUNT", "3"))
     counts = collections.Counter()
     unigrams = collections.Counter()
     with multiprocessing.Pool(os.cpu_count(), initializer=_init, initargs=(mozc,)) as pool:
-        for path in corpora:
+        for path, weight in corpora:
             done = 0
             for c, u in pool.imap_unordered(count_chunk, chunks(read_corpus(path), 5000)):
+                if weight != 1:
+                    c = collections.Counter({k: v * weight for k, v in c.items()})
+                    u = collections.Counter({k: v * weight for k, v in u.items()})
                 counts.update(c)
                 unigrams.update(u)
                 done += 5000

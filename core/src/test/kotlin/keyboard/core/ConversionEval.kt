@@ -59,6 +59,13 @@ class ConversionEval {
             val ok2 = cases2.count { line -> val (r, want) = line.split('\t'); e.candidates(r).first().surface == want }
             println("OK2 $ok2 / ${cases2.size}")
             assertTrue(ok2 >= 34, "正解（別の40文） $ok2 / ${cases2.size}")
+            // 文脈のデータを作るときに除いた会話の例文300文（Tatoeba の10文に1文）と、Wikipedia の使っていない部分の300文
+            for ((file, min) in listOf("/eval_talk300.tsv" to 200, "/eval_wiki300.tsv" to 150)) {
+                val cs = javaClass.getResource(file)!!.readText().lines().filter { it.isNotBlank() }
+                val k = cs.count { line -> val (r, want) = line.split('\t'); e.candidates(r).first().surface == want }
+                println("OK $file $k / ${cs.size}")
+                assertTrue(k >= min, "正解（$file） $k / ${cs.size}")
+            }
         }
     }
 }
