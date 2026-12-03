@@ -25,7 +25,6 @@ import android.widget.ListView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import keyboard.core.CandidateEngine
 import keyboard.core.DictEntry
 import keyboard.core.DictGroup
 import keyboard.core.KaomojiCategories
@@ -48,8 +47,10 @@ class DictionaryActivity : Activity() {
 
     private enum class Sort(val label: String) { USAGE("よく使う順"), READING("読み順"), ADDED("登録順") }
 
-    private lateinit var normalTab: Button
-    private lateinit var kaomojiTab: Button
+    private lateinit var normalTab: TextView
+    private lateinit var kaomojiTab: TextView
+    private lateinit var normalBar: LinearLayout
+    private lateinit var selectInfo: TextView
     private lateinit var categorySpinner: Spinner
     private lateinit var countText: TextView
     private val adapter = RowAdapter()
@@ -70,12 +71,12 @@ class DictionaryActivity : Activity() {
         actionBar?.hide()
         col.addView(SettingsActivity.backHeader(this, "辞書"))
 
-        // グループのタブ
+        // グループの切り替え（通常／顔文字）
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        normalTab = Button(this).apply { text = DictGroup.NORMAL.label; setOnClickListener { selectGroup(DictGroup.NORMAL) } }
-        kaomojiTab = Button(this).apply { text = DictGroup.KAOMOJI.label; setOnClickListener { selectGroup(DictGroup.KAOMOJI) } }
-        tabs.addView(normalTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        tabs.addView(kaomojiTab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        normalTab = chip(DictGroup.NORMAL.label) { selectGroup(DictGroup.NORMAL) }
+        kaomojiTab = chip(DictGroup.KAOMOJI.label) { selectGroup(DictGroup.KAOMOJI) }
+        tabs.addView(normalTab, chipParams(1f))
+        tabs.addView(kaomojiTab, chipParams(1f))
         col.addView(tabs)
 
         col.addView(EditText(this).apply {
@@ -91,60 +92,31 @@ class DictionaryActivity : Activity() {
             })
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
+        // 分類（顔文字のとき）・並び順・件数
         val filters = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         categorySpinner = Spinner(this)
-        filters.addView(categorySpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        filters.addView(categorySpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.3f))
         filters.addView(Spinner(this).apply {
             adapter = ArrayAdapter(this@DictionaryActivity, android.R.layout.simple_spinner_dropdown_item, Sort.entries.map { it.label })
             onItemSelectedListener = selected { sort = Sort.entries[it]; reload() }
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        countText = TextView(this).apply {
+            gravity = Gravity.END
+            setTextColor(UiColors.subText)
+            setPadding(0, 0, (8 * dp).toInt(), 0)
+        }
+        filters.addView(countText, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         col.addView(filters)
 
-        val options = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        options.addView(CheckBox(this).apply {
-            hiddenBox = this
-            text = "非表示も表示"
-            setOnCheckedChangeListener { _, on -> showHidden = on; reload() }
-        })
-        countText = TextView(this).apply { gravity = Gravity.END }
-        options.addView(countText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        col.addView(options)
-
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(Button(this).apply { text = "＋ 追加"; setOnClickListener { ifReady { editDialog(null) } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "貼り付け"; setOnClickListener { ifReady { importDialog() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "ファイル"; setOnClickListener { ifReady { pickFile() } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "書き出し"; setOnClickListener { export() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        buttons.addView(Button(this).apply { text = "選んで消す"; setOnClickListener { ifReady { setSelecting(true) } } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        col.addView(buttons)
-
-        // 選んで消すときの操作（まとめて選ぶ・消す・やめる）
-        selectBar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val pick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        pick.addView(Button(this).apply { text = "長い文を選ぶ"; setOnClickListener { pickLong() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        pick.addView(Button(this).apply { text = "絵文字入りを選ぶ"; setOnClickListener { pickEmoji() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        pick.addView(Button(this).apply { text = "非表示を選ぶ"; setOnClickListener { pickHidden() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        pick.addView(Button(this).apply { text = "全部／解除"; setOnClickListener { pickAll() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        selectBar.addView(pick)
-        // 顔文字：お気に入り以外を非表示に（変換にも出なくなる）
-        selectBar.addView(Button(this).apply { text = "顔文字のお気に入り以外を非表示にする"; setOnClickListener { hideNonFavorites() } })
-        // 選んだものへの操作（2段）
-        fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun btn(label: String, w: Float = 1f, f: () -> Unit) = Button(this).apply { text = label; setOnClickListener { f() } } to w
-        val act1 = row()
-        deleteButton = Button(this).apply { text = "選んだ 0 件を削除"; setOnClickListener { deleteChosen() } }
-        act1.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.4f))
-        for ((v, w) in listOf(btn("非表示にする") { hideChosen() }, btn("表示に戻す") { unhideChosen() })) {
-            act1.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, w))
+        // 選んでいるときだけ出す行（何件選んでいるか）
+        selectInfo = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(ACCENT)
+            val p = (8 * dp).toInt()
+            setPadding(p, p, p, p)
+            visibility = View.GONE
         }
-        selectBar.addView(act1)
-        val act2 = row()
-        onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
-        for ((v, w) in listOf(btn("読みを外す") { removeReadingDialog() }, btn("分類を変える") { changeCategoryOfChosen() }, onlyChosenButton to 1f, btn("やめる", 0.7f) { setSelecting(false) })) {
-            act2.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, w))
-        }
-        selectBar.addView(act2)
-        col.addView(selectBar)
+        col.addView(selectInfo)
 
         col.addView(ListView(this).apply {
             adapter = this@DictionaryActivity.adapter
@@ -160,6 +132,19 @@ class DictionaryActivity : Activity() {
                 }
             }
         }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+
+        // 下の操作バー（ふだん：追加・選ぶ・︙／選んでいるとき：削除・非表示・︙・完了）
+        normalBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        normalBar.addView(chip("＋ 追加", primary = true) { ifReady { editDialog(null) } }, chipParams(1.4f))
+        normalBar.addView(chip("選ぶ") { ifReady { setSelecting(true) } }, chipParams(1f))
+        normalBar.addView(chip("︙") { v -> normalMenu(v) }, chipParams(0.5f))
+        col.addView(normalBar)
+        selectBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
+        selectBar.addView(chip("削除", danger = true) { deleteChosen() }, chipParams(1f))
+        selectBar.addView(chip("非表示") { hideChosen() }, chipParams(1f))
+        selectBar.addView(chip("︙") { v -> selectMenu(v) }, chipParams(0.5f))
+        selectBar.addView(chip("完了") { setSelecting(false) }, chipParams(1f))
+        col.addView(selectBar)
 
         setContentView(col)
         countText.text = "読み込み中…"
@@ -187,10 +172,10 @@ class DictionaryActivity : Activity() {
         if (!Engine.userDictionaryReady) return
         group = g
         category = null
-        normalTab.text = (if (g == DictGroup.NORMAL) "● " else "") + DictGroup.NORMAL.label
-        kaomojiTab.text = (if (g == DictGroup.KAOMOJI) "● " else "") + DictGroup.KAOMOJI.label
+        styleChip(normalTab, on = g == DictGroup.NORMAL)
+        styleChip(kaomojiTab, on = g == DictGroup.KAOMOJI)
         val cats = listOf("すべてのカテゴリ") + if (g == DictGroup.KAOMOJI) dict.kaomojiCategories else emptyList()
-        categorySpinner.visibility = if (g == DictGroup.KAOMOJI) View.VISIBLE else View.INVISIBLE
+        categorySpinner.visibility = if (g == DictGroup.KAOMOJI) View.VISIBLE else View.GONE
         categorySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, cats)
         categorySpinner.onItemSelectedListener = selected { category = if (it == 0) null else cats[it]; reload() }
         reload()
@@ -393,6 +378,8 @@ class DictionaryActivity : Activity() {
     }
 
     companion object {
+        private val ACCENT = Color.rgb(0x6A, 0x5C, 0xFF)
+
         /** 登録する単語（キーボードから開いたとき）。 */
         const val EXTRA_WORD = "keyboard.app.extra.WORD"
 
@@ -401,6 +388,78 @@ class DictionaryActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    // ---- 見た目（チップ・メニュー） ----
+
+    private fun chipParams(weight: Float) = LinearLayout.LayoutParams(0, (44 * dp).toInt(), weight).apply {
+        val m = (4 * dp).toInt()
+        setMargins(m, m, m, m)
+    }
+
+    /** 角の丸いボタン。primary は紫、danger は赤。 */
+    private fun chip(label: String, primary: Boolean = false, danger: Boolean = false, onClick: (View) -> Unit) = TextView(this).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        tag = if (primary) "primary" else if (danger) "danger" else null
+        styleChip(this, on = primary)
+        if (danger) {
+            setTextColor(Color.rgb(0xD3, 0x2F, 0x2F))
+        }
+        setOnClickListener { onClick(it) }
+    }
+
+    private fun styleChip(v: TextView, on: Boolean) {
+        v.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 22 * dp
+            setColor(if (on) ACCENT else Color.rgb(0xEC, 0xEB, 0xF3))
+        }
+        v.setTextColor(if (on) Color.WHITE else UiColors.text)
+    }
+
+    /** ふだんの「︙」：取り込み・書き出し・表示の切り替えなど。 */
+    private fun normalMenu(anchor: View) {
+        val m = android.widget.PopupMenu(this, anchor)
+        m.menu.add(0, 1, 0, "貼り付けて追加")
+        m.menu.add(0, 2, 0, "ファイルから取り込む")
+        m.menu.add(0, 3, 0, "書き出す")
+        m.menu.add(0, 4, 0, if (showHidden) "非表示を隠す" else "非表示も表示する")
+        if (group == DictGroup.KAOMOJI) m.menu.add(0, 5, 0, "お気に入り以外を非表示にする")
+        m.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> ifReady { importDialog() }
+                2 -> ifReady { pickFile() }
+                3 -> export()
+                4 -> { showHidden = !showHidden; reload() }
+                5 -> ifReady { hideNonFavorites() }
+            }
+            true
+        }
+        m.show()
+    }
+
+    /** 選んでいるときの「︙」。 */
+    private fun selectMenu(anchor: View) {
+        val m = android.widget.PopupMenu(this, anchor)
+        m.menu.add(0, 1, 0, if (rows.isNotEmpty() && rows.all { it in chosen }) "全部外す" else "表示中を全部選ぶ")
+        m.menu.add(0, 2, 0, "非表示を選ぶ")
+        m.menu.add(0, 3, 0, if (onlyChosen) "全部を表示" else "選んだものだけ表示")
+        m.menu.add(0, 4, 0, "表示に戻す")
+        m.menu.add(0, 5, 0, "読みを外す")
+        if (group == DictGroup.KAOMOJI) m.menu.add(0, 6, 0, "分類を変える")
+        m.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> pickAll()
+                2 -> pickHidden()
+                3 -> toggleOnlyChosen()
+                4 -> unhideChosen()
+                5 -> removeReadingDialog()
+                6 -> changeCategoryOfChosen()
+            }
+            true
+        }
+        m.show()
+    }
+
     // ---- 選んで消す ----
 
     private var selecting = false
@@ -408,50 +467,36 @@ class DictionaryActivity : Activity() {
 
     /** 選んだものだけを一覧に出す（何が選ばれたか確かめる・外すため）。 */
     private var onlyChosen = false
-    private lateinit var onlyChosenButton: Button
 
     private fun toggleOnlyChosen() {
         onlyChosen = !onlyChosen
-        onlyChosenButton.text = if (onlyChosen) "全部を表示" else "選んだものだけ表示"
+        updateChosen()
         reload()
     }
     private lateinit var selectBar: LinearLayout
-    private lateinit var deleteButton: Button
 
     private fun setSelecting(on: Boolean) {
         selecting = on
         chosen.clear()
         if (onlyChosen) toggleOnlyChosen()
         selectBar.visibility = if (on) View.VISIBLE else View.GONE
+        normalBar.visibility = if (on) View.GONE else View.VISIBLE
+        selectInfo.visibility = if (on) View.VISIBLE else View.GONE
         updateChosen()
     }
 
     private fun updateChosen() {
-        deleteButton.text = "選んだ ${chosen.size} 件を削除"
+        selectInfo.text = "${chosen.size} 件を選んでいます（タップで選ぶ・外す）" + if (onlyChosen) "　・選んだものだけ表示中" else ""
         if (onlyChosen) reload() else adapter.notifyDataSetChanged()
     }
 
-    private lateinit var hiddenBox: CheckBox
-
-    /** 長い項目を全部選ぶ（今の一覧の中から）。単語の長さか読みの長さかと、何文字以上かを選ぶ。 */
-    private fun pickLong() {
-        val lengths = listOf(10, 15, 20, 30)
-        fun readingLen(e: DictEntry) = e.readings.maxOfOrNull { it.length } ?: 0
-        val choices = lengths.map { n -> "単語が $n 文字以上（${rows.count { it.word.length >= n }} 件）" to { e: DictEntry -> e.word.length >= n } } +
-            lengths.map { n -> "読みが $n 文字以上（${rows.count { readingLen(it) >= n }} 件）" to { e: DictEntry -> readingLen(e) >= n } }
-        AlertDialog.Builder(this)
-            .setTitle("どの長さを選びますか")
-            .setItems(choices.map { it.first }.toTypedArray()) { _, i ->
-                chosen += rows.filter(choices[i].second)
-                updateChosen()
-            }
-            .setNegativeButton("キャンセル", null)
-            .show()
-    }
 
     /** 非表示の項目を全部選ぶ（非表示も一覧に出す）。 */
     private fun pickHidden() {
-        if (!showHidden) hiddenBox.isChecked = true
+        if (!showHidden) {
+            showHidden = true
+            reload()
+        }
         val list = rows.filter { it.hidden }
         chosen += list
         updateChosen()
@@ -556,13 +601,6 @@ class DictionaryActivity : Activity() {
         toast("${list.size} 件を表示に戻しました")
         setSelecting(false)
         changed()
-    }
-
-    private fun pickEmoji() {
-        val list = rows.filter { CandidateEngine.hasEmoji(it.word) }
-        chosen += list
-        updateChosen()
-        toast("絵文字入りを ${list.size} 件選びました")
     }
 
     private fun pickAll() {
