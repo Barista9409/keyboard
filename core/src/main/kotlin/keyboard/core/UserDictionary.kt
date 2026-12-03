@@ -22,6 +22,10 @@ class DictEntry(
     /** 最初から入っていた読み（追加した読みと区別するため）。 */
     var builtinReadings: List<String> = if (builtin) readings else emptyList()
         internal set
+
+    /** 最初の分類（変えたかどうかを保存するため）。 */
+    var builtinCategory: String = if (builtin) category else ""
+        internal set
 }
 
 /**
@@ -97,6 +101,8 @@ class UserDictionary {
                     // 7列目：外した最初からの読み
                     val removed = c.getOrNull(6).orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
                     e.readings = (e.builtinReadings.filter { it !in removed } + extra).distinct()
+                    // 8列目：変えた分類
+                    c.getOrNull(7)?.takeIf { it.isNotEmpty() }?.let { e.category = KaomojiCategories.of(it) }
                     e.hidden = c[3] == "1"
                     e.count = c[4].toIntOrNull() ?: 0
                     e.favorite = c[5] == "1"
@@ -111,8 +117,9 @@ class UserDictionary {
             val cols = if (e.builtin) {
                 val extra = e.readings.filter { it !in e.builtinReadings }
                 val removed = e.builtinReadings.filter { it !in e.readings }
-                if (!e.hidden && e.count == 0 && !e.favorite && extra.isEmpty() && removed.isEmpty()) continue
-                listOf("B", e.word, extra.joinToString(" "), flag(e.hidden), e.count.toString(), flag(e.favorite), removed.joinToString(" "))
+                val cat = if (e.category != e.builtinCategory) e.category else ""
+                if (!e.hidden && e.count == 0 && !e.favorite && extra.isEmpty() && removed.isEmpty() && cat.isEmpty()) continue
+                listOf("B", e.word, extra.joinToString(" "), flag(e.hidden), e.count.toString(), flag(e.favorite), removed.joinToString(" "), cat)
             } else {
                 listOf("W", e.word, e.readings.joinToString(" "), e.group.name, e.category, flag(e.hidden), e.count.toString(), flag(e.favorite), e.order.toString())
             }

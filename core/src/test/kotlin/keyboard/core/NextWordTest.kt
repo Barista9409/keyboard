@@ -72,4 +72,14 @@ class NextWordTest {
         assertEquals(listOf("(^^)"), d2.kaomojiFor("わら"))
         assertEquals(listOf("やまだ"), d2.find("山田", DictGroup.NORMAL)!!.readings)
     }
+
+    @Test
+    fun changeKaomojiCategoryIsSaved() {
+        val tsv = "# x\n(^^)\tわら\t笑\tx\n"
+        val d = UserDictionary().apply { loadBuiltinKaomoji(tsv) }
+        d.find("(^^)", DictGroup.KAOMOJI)!!.category = "行動/挨拶"
+        d.invalidate()
+        val d2 = UserDictionary().apply { loadBuiltinKaomoji(tsv); loadUserData(d.serialize()) }
+        assertEquals(listOf("行動/挨拶"), d2.kaomojiCategories)
+    }
 }

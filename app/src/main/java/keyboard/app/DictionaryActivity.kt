@@ -28,6 +28,7 @@ import android.widget.Toast
 import keyboard.core.CandidateEngine
 import keyboard.core.DictEntry
 import keyboard.core.DictGroup
+import keyboard.core.KaomojiCategories
 
 /**
  * 辞書の一覧（設定画面から開く）。「通常」と「顔文字」のグループに分けて表示する。
@@ -130,6 +131,7 @@ class DictionaryActivity : Activity() {
         act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "表示に戻す"; setOnClickListener { unhideChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "読みを外す"; setOnClickListener { removeReadingDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        act.addView(Button(this).apply { text = "分類を変える"; setOnClickListener { changeCategoryOfChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
         act.addView(onlyChosenButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -223,11 +225,17 @@ class DictionaryActivity : Activity() {
             hint = "読み（ひらがな。複数はスペース区切り）"
             setText(e?.readings?.joinToString(" ").orEmpty())
         }
-        val cat = EditText(this).apply {
-            hint = "カテゴリ（例：感情/喜び、行動/挨拶。自分の名前なら その他/名前 に）"
-            setText(e?.category.orEmpty())
+        // 分類（顔文字）。ボタンで一覧から選ぶ。最初から入っている顔文字も変えられる
+        var chosenCategory = e?.category ?: category ?: "その他/その他"
+        val cat = Button(this).apply {
+            text = "分類：$chosenCategory"
             visibility = if (group == DictGroup.KAOMOJI) View.VISIBLE else View.GONE
-            isEnabled = e == null || !e.builtin
+            setOnClickListener {
+                chooseCategory(chosenCategory) { c ->
+                    chosenCategory = c
+                    text = "分類：$c"
+                }
+            }
         }
         val fav = CheckBox(this).apply {
             text = "お気に入り（よく使うの先頭に出す）"
@@ -261,11 +269,15 @@ class DictionaryActivity : Activity() {
                         toast("読みを入れてください")
                         return@setPositiveButton
                     }
-                    dict.add(w, rs, group, cat.text.toString().trim()).favorite = fav.isChecked
+                    dict.add(w, rs, group, if (group == DictGroup.KAOMOJI) chosenCategory else "").favorite = fav.isChecked
                 } else {
                     // 最初から入っている項目は、元の読みは消さずに足すだけ
                     e.readings = if (e.builtin) (e.builtinReadings + rs).distinct() else rs
-                    if (!e.builtin) e.category = cat.text.toString().trim().ifEmpty { e.category }.let { keyboard.core.KaomojiCategories.of(it) }
+                    if (e.group == DictGroup.KAOMOJI && e.category != chosenCategory) {
+                        e.category = chosenCategory
+                        Engine.dictionaryChanged()
+                        selectGroup(group)
+                    }
                     e.favorite = fav.isChecked
                 }
                 changed()
@@ -455,6 +467,49 @@ class DictionaryActivity : Activity() {
             }
             .setNegativeButton("キャンセル", null)
             .show()
+    }
+
+    // ---- 分類 ----
+
+    /** 分類を選ぶ（今ある分類の一覧＋新しい分類）。 */
+    private fun chooseCategory(current: String, onPick: (String) -> Unit) {
+        val all = (KaomojiCategories.ORDER + dict.kaomojiCategories).distinct()
+            .sortedWith(compareBy({ KaomojiCategories.rank(it) }, { it }))
+        val labels = all.map { if (it == current) "● $it" else it } + "＋ 新しい分類を作る…"
+        AlertDialog.Builder(this)
+            .setTitle("分類を選ぶ")
+            .setItems(labels.toTypedArray()) { _, i ->
+                if (i < all.size) {
+                    onPick(all[i])
+                } else {
+                    val input = EditText(this).apply { hint = "大分類/小分類（例：行動/仕事）"; setSingleLine() }
+                    AlertDialog.Builder(this)
+                        .setTitle("新しい分類")
+                        .setMessage("「/」の前が上の段、後ろが下の段のタブになります。「/」がなければ「その他」の中に作ります")
+                        .setView(input)
+                        .setPositiveButton("作る") { _, _ ->
+                            val t = input.text.toString().trim()
+                            if (t.isNotEmpty()) onPick(KaomojiCategories.of(t))
+                        }
+                        .setNegativeButton("キャンセル", null)
+                        .show()
+                }
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
+    /** 選んだ顔文字の分類をまとめて変える。 */
+    private fun changeCategoryOfChosen() {
+        val list = chosen.filter { it.group == DictGroup.KAOMOJI }
+        if (list.isEmpty()) return toast("顔文字を選んでください")
+        chooseCategory("") { c ->
+            list.forEach { it.category = c }
+            toast("${list.size} 件を「$c」にしました")
+            setSelecting(false)
+            Engine.dictionaryChanged()
+            selectGroup(group) // 分類の一覧を作り直す
+        }
     }
 
     /** 選んだ非表示の項目を表示に戻す。 */
