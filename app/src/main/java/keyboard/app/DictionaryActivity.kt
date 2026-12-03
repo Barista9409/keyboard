@@ -103,6 +103,7 @@ class DictionaryActivity : Activity() {
 
         val options = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         options.addView(CheckBox(this).apply {
+            hiddenBox = this
             text = "非表示も表示"
             setOnCheckedChangeListener { _, on -> showHidden = on; reload() }
         })
@@ -123,11 +124,13 @@ class DictionaryActivity : Activity() {
         val pick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pick.addView(Button(this).apply { text = "長い文を選ぶ"; setOnClickListener { pickLong() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         pick.addView(Button(this).apply { text = "絵文字入りを選ぶ"; setOnClickListener { pickEmoji() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        pick.addView(Button(this).apply { text = "非表示を選ぶ"; setOnClickListener { pickHidden() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         pick.addView(Button(this).apply { text = "全部／解除"; setOnClickListener { pickAll() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         selectBar.addView(pick)
         val act = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         deleteButton = Button(this).apply { text = "選んだ 0 件を消す"; setOnClickListener { deleteChosen() } }
         act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        act.addView(Button(this).apply { text = "表示に戻す"; setOnClickListener { unhideChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
         act.addView(onlyChosenButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -409,17 +412,41 @@ class DictionaryActivity : Activity() {
         if (onlyChosen) reload() else adapter.notifyDataSetChanged()
     }
 
-    /** 今の一覧（検索・カテゴリで絞った中）から、長い文を全部選ぶ。長さは選ぶ。 */
+    private lateinit var hiddenBox: CheckBox
+
+    /** 長い項目を全部選ぶ（今の一覧の中から）。単語の長さか読みの長さかと、何文字以上かを選ぶ。 */
     private fun pickLong() {
         val lengths = listOf(10, 15, 20, 30)
+        fun readingLen(e: DictEntry) = e.readings.maxOfOrNull { it.length } ?: 0
+        val choices = lengths.map { n -> "単語が $n 文字以上（${rows.count { it.word.length >= n }} 件）" to { e: DictEntry -> e.word.length >= n } } +
+            lengths.map { n -> "読みが $n 文字以上（${rows.count { readingLen(it) >= n }} 件）" to { e: DictEntry -> readingLen(e) >= n } }
         AlertDialog.Builder(this)
-            .setTitle("何文字以上を選びますか")
-            .setItems(lengths.map { n -> "$n 文字以上（${rows.count { it.word.length >= n }} 件）" }.toTypedArray()) { _, i ->
-                chosen += rows.filter { it.word.length >= lengths[i] }
+            .setTitle("どの長さを選びますか")
+            .setItems(choices.map { it.first }.toTypedArray()) { _, i ->
+                chosen += rows.filter(choices[i].second)
                 updateChosen()
             }
             .setNegativeButton("キャンセル", null)
             .show()
+    }
+
+    /** 非表示の項目を全部選ぶ（非表示も一覧に出す）。 */
+    private fun pickHidden() {
+        if (!showHidden) hiddenBox.isChecked = true
+        val list = rows.filter { it.hidden }
+        chosen += list
+        updateChosen()
+        toast(if (list.isEmpty()) "非表示の項目はありません" else "非表示を ${list.size} 件選びました。「表示に戻す」で戻せます")
+    }
+
+    /** 選んだ非表示の項目を表示に戻す。 */
+    private fun unhideChosen() {
+        val list = chosen.filter { it.hidden }
+        if (list.isEmpty()) return toast("選んだ中に非表示の項目がありません")
+        list.forEach { it.hidden = false }
+        toast("${list.size} 件を表示に戻しました")
+        setSelecting(false)
+        changed()
     }
 
     private fun pickEmoji() {
