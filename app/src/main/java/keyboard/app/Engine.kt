@@ -149,6 +149,13 @@ object Engine {
             CrashLog.note(app, "記号の辞書を読めません", e)
             null
         }
+        // 一度だけ：顔文字を使う人が選んだ一覧に入れ替えた（v0.13.0）。自分で登録した顔文字と、前の顔文字への変更を消す（通常の単語はそのまま）
+        val migrations = app.getSharedPreferences("engine_migrations", Context.MODE_PRIVATE)
+        if (!migrations.getBoolean("kaomoji_user_list", false)) {
+            d.resetKaomoji()
+            migrations.edit().putBoolean("kaomoji_user_list", true).apply()
+            main.post { saveNow() }
+        }
         // 一度だけ：自分で登録・取り込みした項目からも「にこ」「えがお」「かおもじ」の読みを外す（v0.9.8）
         val prefs = app.getSharedPreferences("engine_migrations", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("drop_common_kaomoji_readings", false)) {

@@ -74,13 +74,16 @@ class NextWordTest {
     }
 
     @Test
-    fun changeKaomojiCategoryIsSaved() {
-        val tsv = "# x\n(^^)\tわら\t笑\tx\n"
+    fun resetKaomojiKeepsNormalWords() {
+        val tsv = "# x\n(^^)\tわら\t\tx\n"
         val d = UserDictionary().apply { loadBuiltinKaomoji(tsv) }
-        d.find("(^^)", DictGroup.KAOMOJI)!!.category = "行動/挨拶"
-        d.invalidate()
-        val d2 = UserDictionary().apply { loadBuiltinKaomoji(tsv); loadUserData(d.serialize()) }
-        assertEquals(listOf("行動/挨拶"), d2.kaomojiCategories)
+        d.add("山田", listOf("やまだ"), DictGroup.NORMAL)
+        d.add("(T_T)", listOf("えーん"), DictGroup.KAOMOJI)
+        d.find("(^^)", DictGroup.KAOMOJI)!!.hidden = true
+        d.resetKaomoji()
+        assertTrue(d.find("(T_T)", DictGroup.KAOMOJI) == null)
+        assertTrue(d.find("山田", DictGroup.NORMAL) != null)
+        assertEquals(listOf("(^^)"), d.kaomojiFor("わら"))
     }
 
     @Test

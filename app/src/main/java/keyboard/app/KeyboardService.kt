@@ -140,7 +140,8 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val kaomoji = ItemPanel(this, this, itemTextSp = 16f).apply {
             categoriesProvider = {
                 val d = Engine.dictionary
-                listOf("よく使う" to d.frequentKaomoji()) + d.kaomojiCategories.map { it to d.kaomojiIn(it) }
+                // 顔文字は分類しない：よく使う（お気に入り・使った回数）とすべて
+                listOf("よく使う" to d.frequentKaomoji(), "すべて" to d.kaomojiIn(""))
             }
         }
         val inline = InlineBar(this)

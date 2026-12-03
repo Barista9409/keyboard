@@ -68,7 +68,7 @@ class ConversionTest {
         d.loadBuiltinKaomoji("# 顔文字\t読み\tカテゴリ\t出典\n(^^)\tにこ かおもじ\t笑\tmozc\n(T_T)\tえーん かおもじ\t悲\tmozc\n")
         d.add("山田", listOf("やまだ"), DictGroup.NORMAL)
         assertEquals(listOf("(^^)"), d.kaomojiFor("にこ"))
-        assertEquals(listOf("感情/喜び", "感情/哀しみ"), d.kaomojiCategories)
+        assertEquals(listOf(""), d.kaomojiCategories) // 顔文字は分類しない
 
         val tears = d.find("(T_T)", DictGroup.KAOMOJI)!!
         tears.favorite = true

@@ -65,7 +65,7 @@ class UserDictionary {
     /** 顔文字のカテゴリ（パネルのタブの順）。 */
     val kaomojiCategories: List<String>
         get() = categoryCache ?: entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct()
-            .sortedWith(compareBy({ KaomojiCategories.rank(it) }, { it })).toList()
+            .toList()
             .also { categoryCache = it }
 
     /** 最初から入っている顔文字（kaomoji.tsv：顔文字・読み・カテゴリ・出典）を読む。 */
@@ -76,7 +76,7 @@ class UserDictionary {
             if (line.isBlank() || line.startsWith("#")) continue
             val c = line.split('\t')
             if (c.size < 3) continue
-            entries += DictEntry(c[0], c[1].split(' ').filter { it.isNotEmpty() }, DictGroup.KAOMOJI, KaomojiCategories.of(c[2]), builtin = true, order = orderSeq++)
+            entries += DictEntry(c[0], c[1].split(' ').filter { it.isNotEmpty() }, DictGroup.KAOMOJI, "", builtin = true, order = orderSeq++)
         }
     }
 
@@ -94,7 +94,7 @@ class UserDictionary {
                     entries += DictEntry(
                         word = c[1], readings = c[2].split(' ').filter { it.isNotEmpty() },
                         group = runCatching { DictGroup.valueOf(c[3]) }.getOrDefault(DictGroup.NORMAL),
-                        category = if (c[3] == DictGroup.KAOMOJI.name) KaomojiCategories.of(c[4]) else c[4], builtin = false, hidden = c[5] == "1",
+                        category = if (c[3] == DictGroup.KAOMOJI.name) "" else c[4], builtin = false, hidden = c[5] == "1",
                         count = c[6].toIntOrNull() ?: 0, favorite = c[7] == "1",
                         order = c[8].toLongOrNull() ?: orderSeq++,
                     )
@@ -110,8 +110,6 @@ class UserDictionary {
                     // 7列目：外した最初からの読み
                     val removed = c.getOrNull(6).orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
                     e.readings = (e.builtinReadings.filter { it !in removed } + extra).distinct()
-                    // 8列目：変えた分類
-                    c.getOrNull(7)?.takeIf { it.isNotEmpty() }?.let { e.category = KaomojiCategories.of(it) }
                     e.hidden = c[3] == "1"
                     e.count = c[4].toIntOrNull() ?: 0
                     e.favorite = c[5] == "1"
@@ -141,7 +139,8 @@ class UserDictionary {
     private fun flag(b: Boolean) = if (b) "1" else "0"
 
     fun add(word: String, readings: List<String>, group: DictGroup, category: String = ""): DictEntry {
-        val cat = if (group == DictGroup.KAOMOJI) KaomojiCategories.of(category) else category
+        // 顔文字は分類しない
+        val cat = if (group == DictGroup.KAOMOJI) "" else category
         val e = DictEntry(word, readings.filter { it.isNotBlank() }, group, cat, builtin = false, order = orderSeq++)
         entries += e
         invalidate()
@@ -166,6 +165,23 @@ class UserDictionary {
         if (e.builtin) return false
         invalidate()
         return entries.remove(e)
+    }
+
+    /**
+     * 顔文字を最初の状態にする（自分で登録した顔文字を消し、最初からの顔文字の非表示・回数・お気に入り・読みの変更・削除を戻す）。
+     * 「通常」の単語はさわらない。
+     */
+    fun resetKaomoji() {
+        entries.removeAll { it.group == DictGroup.KAOMOJI && !it.builtin }
+        deletedBuiltin.clear()
+        for (e in entries) if (e.builtin) {
+            e.hidden = false
+            e.count = 0
+            e.favorite = false
+            e.readings = e.builtinReadings
+            e.category = e.builtinCategory
+        }
+        invalidate()
     }
 
     /** 完全に削除する（最初から入っている項目も。一覧からも消え、戻せない）。 */
