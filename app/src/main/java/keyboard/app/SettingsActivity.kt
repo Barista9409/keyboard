@@ -153,6 +153,60 @@ class SettingsActivity : Activity() {
         if (autoProceed && updater.canInstall()) proceed(updater.state)
     }
 
+    /** 変換ミスのメモ：一覧・追加・コピー・全部消す。 */
+    private fun mistakesDialog() {
+        val lines = Prefs.mistakes(this).lines().filter { it.isNotBlank() }
+        val text = if (lines.isEmpty()) "まだありません" else lines.joinToString("\n") { l ->
+            "・" + l.substringBefore('\t') + " → " + l.substringAfter('\t')
+        }
+        AlertDialog.Builder(this)
+            .setTitle("変換ミスのメモ（${lines.size} 件）")
+            .setMessage(text)
+            .setPositiveButton("＋ 追加") { _, _ -> addMistakeDialog() }
+            .setNeutralButton("コピー") { _, _ ->
+                val all = "もじもじの変換ミス（読み → 出てほしい表記）\n" + lines.joinToString("\n") { it.replace("\t", " → ") }
+                getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("変換ミス", all))
+                Toast.makeText(this, "コピーしました。Claude に貼り付けて送ってください", Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("全部消す") { _, _ ->
+                if (lines.isNotEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setMessage("メモを全部消しますか？")
+                        .setPositiveButton("消す") { _, _ -> Prefs.setMistakes(this, "") }
+                        .setNegativeButton("キャンセル", null)
+                        .show()
+                }
+            }
+            .show()
+    }
+
+    private fun addMistakeDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val reading = EditText(this).apply { hint = "読み（例：きのうともだちと）"; setSingleLine() }
+        val want = EditText(this).apply { hint = "出てほしい表記（例：昨日友達と）"; setSingleLine() }
+        box.addView(reading)
+        box.addView(want)
+        AlertDialog.Builder(this)
+            .setTitle("変換ミスをメモ")
+            .setView(box)
+            .setPositiveButton("メモする") { _, _ ->
+                val r = reading.text.toString().trim()
+                val w = want.text.toString().trim()
+                if (r.isNotEmpty() && w.isNotEmpty()) {
+                    val old = Prefs.mistakes(this).trimEnd('\n')
+                    Prefs.setMistakes(this, (if (old.isEmpty()) "" else "$old\n") + "$r\t$w")
+                    Toast.makeText(this, "メモしました", Toast.LENGTH_SHORT).show()
+                }
+                mistakesDialog()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
     private fun confirmResetLearning() {
         AlertDialog.Builder(this)
             .setTitle("学習をリセット")
@@ -203,6 +257,10 @@ class SettingsActivity : Activity() {
             addView(switchRow("確定の取り消し", "確定した直後の ⌫ で、確定前の読みに戻す（オフ：⌫ は1文字消す）", Prefs.undoCommit(this@SettingsActivity)) {
                 Prefs.setUndoCommit(this@SettingsActivity, it)
             })
+        })
+        col.addView(sectionTitle("変換ミスのメモ"))
+        col.addView(card {
+            addView(linkRow("変換ミスをメモする", "読みと出てほしい漢字を書きためて、まとめてコピーして送れる") { mistakesDialog() })
         })
         col.addView(sectionTitle("コピーの履歴"))
         col.addView(card {

@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import keyboard.core.Candidate
 import keyboard.core.Composer
+import keyboard.core.SegmentSession
 import keyboard.core.DictGroup
 import keyboard.core.EnglishEngine
 import keyboard.core.Flick
@@ -59,6 +60,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 未確定文字列がアプリの入力欄のどこから始まっているか（不明なら -1）。 */
     private var composingStart = -1
+
+    /** 文節ごとの変換をしているとき（長い文で空白を押したとき）。 */
+    private var session: SegmentSession? = null
 
     /** 直前に確定した表記と読み（すぐ ⌫ を押すと、読みに戻して変換し直せる）。 */
     private var lastCommit: Pair<String, String>? = null
@@ -277,6 +281,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         val outside = candidatesStart < 0 || newSelStart != newSelEnd ||
             newSelStart < candidatesStart || newSelStart > candidatesEnd
         if (outside) {
+            session = null
             composer.clear()
             en.setLength(0)
             clearCandidates()
@@ -290,9 +295,13 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     override fun onKana(spec: KeySpec.Kana, direction: Flick) {
         // 候補を選んだ後に続けて打ったら、選んだ候補で確定してから入力する
-        if (selected >= 0) commitCandidate(selected)
+        if (session != null) commitSession() else if (selected >= 0) commitCandidate(selected)
         lastCommit = null
-        if (composer.isEmpty) dropNext()
+        if (composer.isEmpty) {
+            dropNext()
+            // 入力欄のカーソルの前の文を、変換の文脈にする（改行より後ろ・20文字まで）
+            engine.leftContext = currentInputConnection?.getTextBeforeCursor(20, 0)?.toString()?.substringAfterLast('\n').orEmpty()
+        }
         composer.flick(spec.key, direction, inputMode, SystemClock.uptimeMillis())
         textChanged()
     }
@@ -392,6 +401,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                     en.deleteCharAt(en.length - 1)
                     englishChanged()
                 }
+                session != null -> textChanged() // 文節ごとの変換をやめて、読みに戻す
                 selected >= 0 -> unselect() // 候補を選んでいたら、まず選ぶ前に戻す
                 composer.backspace() -> textChanged()
                 undoCommit() -> Unit
@@ -401,17 +411,22 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                     sendKey(KeyEvent.KEYCODE_DEL)
                 }
             }
-            Action.LEFT -> if (!resizeSegment(-1)) {
+            Action.LEFT -> if (session != null) {
+                if (session!!.moveFocus(-1)) showSession()
+            } else if (!resizeSegment(-1)) {
                 commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveLeft()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
             }
-            Action.RIGHT -> if (!resizeSegment(1)) {
+            Action.RIGHT -> if (session != null) {
+                if (session!!.moveFocus(1)) showSession()
+            } else if (!resizeSegment(1)) {
                 commitEnglishRaw()
                 if (selected >= 0) unselect()
                 if (composer.moveRight()) updateComposing() else sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
             }
             Action.NUM_KANA -> if (!composer.isEmpty) {
+                if (session != null) textChanged()
                 val i = candidates.indexOfFirst { it.kind == Candidate.Kind.KATAKANA }
                 if (i >= 0) commitCandidate(i) else commitRaw()
             } else {
@@ -429,11 +444,20 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
                 refresh()
             }
             Action.SPACE_CONVERT -> if (!composer.isEmpty) {
-                // 変換：次の候補を選ぶ
-                if (candidates.isNotEmpty()) {
-                    composer.endToggle()
-                    selected = (selected + 1) % candidates.size
-                    updateComposing()
+                composer.endToggle()
+                when {
+                    // 文節ごとの変換中：選んでいる文節の次の候補
+                    session != null -> {
+                        session!!.nextCandidate()
+                        showSession()
+                    }
+                    // 初めての変換で、文節が2つ以上ある長い文なら、文節ごとの変換にする
+                    selected < 0 && startSession() -> Unit
+                    // 変換：次の候補を選ぶ
+                    candidates.isNotEmpty() -> {
+                        selected = (selected + 1) % candidates.size
+                        updateComposing()
+                    }
                 }
             } else {
                 ic.commitText(" ", 1)
@@ -444,17 +468,68 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             }
             Action.ENTER -> when {
                 en.isNotEmpty() -> commitEnglishRaw()
+                session != null -> commitSession()
                 selected >= 0 -> commitCandidate(selected)
                 !composer.isEmpty -> commitRaw()
                 else -> performEnter()
             }
             Action.FACE_MOD -> if (!composer.isEmpty) {
+                if (session != null) textChanged()
                 if (selected >= 0) unselect()
                 if (composer.modify()) textChanged()
             } else {
                 switchTo(Mode.KAOMOJI)
             }
         }
+    }
+
+    // ---- 文節ごとの変換 ----
+
+    /** 文節が2つ以上あれば、文節ごとの変換を始める。始めたら true。 */
+    private fun startSession(): Boolean {
+        if (composer.text.length < SESSION_MIN_LENGTH) return false
+        val ss = SegmentSession(engine, composer.text)
+        if (ss.segments.size < 2) return false
+        session = ss
+        showSession()
+        return true
+    }
+
+    /** 候補バー：「＜ 縮める」「伸ばす ＞」と、選んでいる文節の候補。 */
+    private fun showSession() {
+        val ss = session ?: return
+        val f = ss.focused
+        candidates = listOf(
+            Candidate("＜ 縮める", 0, Candidate.Kind.SHRINK),
+            Candidate("伸ばす ＞", 0, Candidate.Kind.EXTEND),
+        ) + f.candidates
+        selected = f.chosen + SESSION_OFFSET
+        expanded = false
+        updateComposing()
+    }
+
+    /** 文節ごとの変換を全部確定する（文節ごとに覚える）。 */
+    private fun commitSession() {
+        val ss = session ?: return
+        val ic = currentInputConnection ?: return
+        val text = ss.text()
+        val start = composingStart
+        session = null
+        ic.commitText(text, 1)
+        if (!isPassword) {
+            for (seg in ss.segments) seg.candidates.getOrNull(seg.chosen)?.let { engine.learn(ss.reading(seg), it) }
+            prevWord?.let { engine.learnNext(it, text) }
+            Engine.saveSoon()
+        }
+        composer.clear()
+        composingStart = -1
+        expanded = false
+        prevWord = text
+        lastCommit = text to ss.input
+        afterCommitAt = if (start >= 0) start + text.length else -1
+        afterCommitPending = afterCommitAt < 0
+        showNext(text)
+        updateComposing()
     }
 
     // ---- 確定の取り消し・次の言葉 ----
@@ -531,6 +606,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     }
 
     private fun forgetCommit() {
+        engine.resetContext()
         lastCommit = null
         prevWord = null
         afterCommitAt = -1
@@ -606,6 +682,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 入力中の文字が変わった：候補を作り直す。 */
     private fun textChanged() {
+        session = null
         candidates = if (composer.isEmpty) emptyList() else engine.candidates(composer.text)
         selected = -1
         updateComposing()
@@ -626,6 +703,23 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
     private fun commitCandidate(index: Int) {
         val c = candidates.getOrNull(index) ?: return
         val ic = currentInputConnection ?: return
+        session?.let { ss ->
+            // 文節ごとの変換：区切りを変えるか、選んでいる文節の候補を決めて次の文節へ（最後なら全部確定）
+            when (c.kind) {
+                Candidate.Kind.SHRINK -> ss.resize(-1)
+                Candidate.Kind.EXTEND -> ss.resize(1)
+                else -> {
+                    ss.choose(index - SESSION_OFFSET)
+                    if (ss.isLast) {
+                        commitSession()
+                        return
+                    }
+                    ss.moveFocus(1)
+                }
+            }
+            showSession()
+            return
+        }
         if (en.isNotEmpty()) {
             // 英語の予測候補：単語のあとに空白を入れて確定し、覚える
             ic.commitText(c.surface + " ", 1)
@@ -691,6 +785,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     /** 別のキーボードや文字に移る前に、入力中のものを確定する（候補を選んでいればその候補）。 */
     private fun commitPending() {
+        if (session != null) commitSession()
         while (selected >= 0 && !composer.isEmpty) commitCandidate(selected)
         commitRaw()
         commitEnglishRaw()
@@ -704,6 +799,18 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
     private fun updateComposing() {
         val ic = currentInputConnection ?: return
+        val ss = session
+        if (ss != null && !composer.isEmpty) {
+            // 文節ごとの変換：全部の文節をつなげて表示し、選んでいる文節に色を付ける
+            val text = ss.text()
+            val sp = SpannableString(text)
+            val r = ss.focusRange()
+            if (!r.isEmpty()) sp.setSpan(BackgroundColorSpan(SEGMENT_COLOR), r.first, r.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sp.setSpan(UnderlineSpan(), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            ic.setComposingText(sp, 1)
+            refresh()
+            return
+        }
         if (composer.isEmpty) {
             ic.setComposingText("", 1)
             ic.finishComposingText()
@@ -823,6 +930,10 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
         /** 記号パネルの「コピー」タブの名前。 */
         private const val CLIP_TAB = "コピー"
+
+        /** 文節ごとの変換：候補バーの前に置く「縮める」「伸ばす」の数と、始める読みの長さ。 */
+        private const val SESSION_OFFSET = 2
+        private const val SESSION_MIN_LENGTH = 6
 
         /** 区切って変換している部分の色。 */
         private const val SEGMENT_COLOR = 0x5582A0FF

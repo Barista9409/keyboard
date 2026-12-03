@@ -52,6 +52,13 @@ class ConversionEval {
         }
         println("OK $ok / ${cases.size}  ${(System.nanoTime() - t0) / 1_000_000} ms")
         // 文脈のデータを入れる前は 31 / 45。下がったら気づけるように
-        if (ctx.exists() && System.getenv("EVAL_FILE") == null) assertTrue(ok >= 37, "正解 $ok / ${cases.size}")
+        if (ctx.exists() && System.getenv("EVAL_FILE") == null) {
+            assertTrue(ok >= 37, "正解 $ok / ${cases.size}")
+            // 調整に使っていない別の40文（v0.12 で 35 / 40）
+            val cases2 = javaClass.getResource("/eval2.tsv")!!.readText().lines().filter { it.isNotBlank() }
+            val ok2 = cases2.count { line -> val (r, want) = line.split('\t'); e.candidates(r).first().surface == want }
+            println("OK2 $ok2 / ${cases2.size}")
+            assertTrue(ok2 >= 34, "正解（別の40文） $ok2 / ${cases2.size}")
+        }
     }
 }

@@ -92,4 +92,14 @@ class NextWordTest {
         assertTrue(d2.find("(^^)", DictGroup.KAOMOJI) == null)
         assertTrue(d2.find("(T_T)", DictGroup.KAOMOJI) != null)
     }
+
+    @Test
+    fun userPairsSaved() {
+        val p = UserPairs()
+        p.record("会議", "資料")
+        p.record("会議", "資料")
+        assertTrue(p.bonus("会議", "資料") > p.bonus("会議", "試料"))
+        val q = UserPairs().apply { load(p.serialize()) }
+        assertEquals(2, q.count("会議", "資料"))
+    }
 }

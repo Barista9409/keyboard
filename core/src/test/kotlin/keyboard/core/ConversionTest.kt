@@ -147,6 +147,26 @@ class ConversionTest {
         for ((r, want) in listOf("いちきょうか" to "一教科", "ごきょうか" to "五教科", "いちだんらく" to "一段落", "にほん" to "日本", "いちば" to "市場")) {
             assertEquals(want, engine.candidates(r).first().surface, r)
         }
+        // 入力欄の前の文を見る：「川に」のあとの「はし」は橋、「ご飯を食べる」の前なら箸
+        val ctxEngine = CandidateEngine(system = dict).apply {
+            context = ContextModel.parse(File("../data/dictionary/context.tsv").readText())
+        }
+        println("左の文脈「川に」→ " + ctxEngine.bestPath("はしがある", "川に").joinToString("") { it.surface })
+        // 組み合わせの学習：一度「会議の資料」と確定すれば、次から「しりょう」は資料
+        val learner = CandidateEngine(system = dict)
+        learner.learn("かいぎ", learner.candidates("かいぎ").first { it.surface == "会議" })
+        learner.learn("しりょう", learner.candidates("しりょう").first { it.surface == "試料" })
+        assertEquals(1, learner.pairs.count("会議", "試料"))
+        assertEquals("試料", learner.bestPath("しりょう", "会議").joinToString("") { it.surface })
+        // 文節ごとの変換：分ける・移る・区切りを変える
+        val ss = SegmentSession(engine, "わたしはがっこうにいきます", "")
+        assertEquals(listOf("私は", "学校に", "行きます"), ss.segments.map { it.surface })
+        assertTrue(ss.moveFocus(1))
+        assertEquals("学校に", ss.focused.surface)
+        assertTrue(ss.resize(-1)) // 学校｜に行きます
+        assertEquals("がっこう", ss.reading(ss.focused))
+        assertEquals("わたしはがっこうにいきます".length, ss.segments.sumOf { it.length })
+        println("区切りを縮めた → " + ss.segments.joinToString("｜") { it.surface })
         // 区切りの初めの位置は文節（助詞までまとめる）
         assertEquals(4, engine.firstSegmentLength("きょうはいいてんきです")) // 今日は｜いい天気です
         assertEquals(4, engine.firstSegmentLength("わたしのなまえはなかのです")) // 私の｜名前は…

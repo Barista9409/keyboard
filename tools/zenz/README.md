@@ -25,3 +25,8 @@
 
 ## プロンプトの形（zenz-v3、azooKey の ZenzPromptBuilder と同じ）
 `[ 左の文脈]  読み（カタカナ）  候補 </s>`。プロンプトは BOS 付き、候補は BOS なし＋EOS。空白は全角に、改行は消す。
+
+## Wikipedia で文脈のデータを大きくした結果（2026-12-03）
+- `tools/extract_wikipedia.py` で jawiki の pages-articles の1つ目（約11万記事）から 152万文を取り出し、Tatoeba と合わせて `tools/build_context_model.py`（MIN_COUNT=3）で作った → 107万行・18MB
+- 正解：調整に使った45文 38 → 38、調整に使っていない40文（eval2.tsv）35 → 35。変わらず
+- 残った間違いは「美味しい／おいしい」のような書き方の違いが中心で、データを増やしても直らない。サイズに見合わないので入れていない

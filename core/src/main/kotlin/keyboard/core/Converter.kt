@@ -10,7 +10,31 @@ class Converter(
     private val connection: Connection,
     /** 文脈のデータ（一緒に使われやすい言葉）。なければ使わない。 */
     private val context: ContextModel? = null,
+    /** 自分が続けて確定した語の組み合わせ。なければ使わない。 */
+    private val userPairs: UserPairs? = null,
 ) {
+    /** a のあとに b が来るときに下げるコスト（例文のデータ＋自分の組み合わせ）。 */
+    private fun pairBonus(a: String, b: String): Int =
+        (context?.bonus(a, b) ?: 0) + (userPairs?.bonus(a, b) ?: 0)
+
+    /**
+     * 入力欄のカーソルの前の文（確定済み）の終わりと、最初の語との組み合わせのボーナス。
+     * 前の文の区切りは分からないので、終わりの何文字かを語とみなして試す（川に｜はし → 橋）。
+     * 終わりのひらがな（助詞）は外した形も試す（川に → 川）。
+     */
+    private fun leftBonus(leftKeys: List<String>, w: Word): Int =
+        leftKeys.maxOfOrNull { pairBonus(it, w.surface) } ?: 0
+
+    private fun leftKeys(left: String): List<String> {
+        if (left.isEmpty()) return emptyList()
+        val keys = LinkedHashSet<String>()
+        for (k in 1..minOf(8, left.length)) keys += left.takeLast(k)
+        val content = left.trimEnd { it in '\u3041'..'\u309f' }
+        if (content.isNotEmpty() && content.length >= left.length - 3) {
+            for (k in 1..minOf(8, content.length)) keys += content.takeLast(k)
+        }
+        return keys.toList()
+    }
     private class Node(val word: Word, val start: Int, val end: Int) {
         var total = Int.MAX_VALUE
         var prev: Node? = null
@@ -20,8 +44,9 @@ class Converter(
     }
 
     /** いちばん良い語の並び。辞書にない部分はひらがなのまま1文字ずつ入る。 */
-    fun bestPath(input: String): List<Word> {
+    fun bestPath(input: String, left: String = ""): List<Word> {
         val n = input.length
+        val leftKeys = leftKeys(left)
         if (n == 0) return emptyList()
         val ends = Array(n + 1) { ArrayList<Node>() }
         val bos = Node(Word("", "", 0, 0, 0), 0, 0).apply { total = 0 }
@@ -40,10 +65,12 @@ class Converter(
                         var t = p.total + connection.cost(p.word.rid, w.lid) + w.cost
                         // 数のすぐあとに「強化」「確認」のような動作の名詞（サ変名詞）は来にくい（1強化 → 1教科）
                         if (p.word.rid in NUMBER_IDS && w.lid == SAHEN_NOUN_ID) t += NUMBER_SAHEN_PENALTY
-                        if (context != null && p !== bos) {
-                            t -= context.bonus(p.word.surface, w.surface)
+                        if (p !== bos) {
+                            t -= pairBonus(p.word.surface, w.surface)
                             val pc = p.content
-                            if (isContent && pc != null && pc != p.word.surface) t -= context.bonus(pc, w.surface)
+                            if (isContent && pc != null && pc != p.word.surface) t -= pairBonus(pc, w.surface)
+                        } else if (leftKeys.isNotEmpty()) {
+                            t -= leftBonus(leftKeys, w)
                         }
                         if (t < node.total) {
                             node.total = t

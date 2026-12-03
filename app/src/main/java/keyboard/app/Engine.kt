@@ -32,13 +32,14 @@ object Engine {
     private const val SYMBOL_ASSET = "symbol.tsv"
     private const val EN_HISTORY_FILE = "en_history.tsv"
     private const val NEXT_FILE = "next_words.tsv"
+    private const val PAIRS_FILE = "pairs.tsv"
     private const val BLOCKED_FILE = "blocked.txt"
     private const val EMOJI_ASSET = "emoji.tsv"
     private const val KATAKANA_EN_ASSET = "katakana_en.tsv"
     private const val CONTEXT_ASSET = "context.tsv"
 
     /** Android の標準バックアップに入れるファイル。 */
-    val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE, NEXT_FILE)
+    val BACKUP_FILES = arrayOf(USER_FILE, HISTORY_FILE, EN_HISTORY_FILE, NEXT_FILE, PAIRS_FILE)
 
     /** 絵文字（パネルのグループ）。読み込む前は空。 */
     @Volatile
@@ -71,6 +72,7 @@ object Engine {
             // 前の版で覚えた長い文は消す（予測に長い文が出ないように）
             history.removeLong(CandidateEngine.MAX_LEARN_SENTENCE)
             readFile(NEXT_FILE)?.let { engine.next.load(it) }
+            readFile(PAIRS_FILE)?.let { engine.pairs.load(it) }
             // 候補の長押しで消す機能はやめた（v0.9.9）。消していた候補は戻す
             File(app.filesDir, BLOCKED_FILE).delete()
         } catch (e: Exception) {
@@ -233,6 +235,7 @@ object Engine {
             writeFile(HISTORY_FILE, history.serialize())
             writeFile(EN_HISTORY_FILE, english.serializeLearned())
             writeFile(NEXT_FILE, engine.next.serialize())
+            writeFile(PAIRS_FILE, engine.pairs.serialize())
         } catch (e: Exception) {
             Log.e(TAG, "保存できません", e)
         }
@@ -255,6 +258,7 @@ object Engine {
             .put("history", history.serialize())
             .put("englishHistory", english.serializeLearned())
             .put("nextWords", engine.next.serialize())
+            .put("pairs", engine.pairs.serialize())
         if (userDictionaryReady) o.put("userDictionary", dictionary.serialize())
         return o.toString(1)
     }
@@ -275,6 +279,7 @@ object Engine {
             done += "変換の学習"
         }
         if (o.has("nextWords")) engine.next.load(o.getString("nextWords"))
+        if (o.has("pairs")) engine.pairs.load(o.getString("pairs"))
         if (o.has("englishHistory")) {
             english.loadLearned(o.getString("englishHistory"))
             done += "英語の学習"
@@ -286,6 +291,7 @@ object Engine {
     fun resetHistory() {
         history.clear()
         engine.next.clear()
+        engine.pairs.clear()
         english.clearLearned()
         if (userDictionaryReady) dictionary.resetCounts()
         saveNow()

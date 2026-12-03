@@ -122,6 +122,10 @@ object Prefs {
     fun undoCommit(context: Context) = sp(context).getBoolean("undo_commit", false)
     fun setUndoCommit(context: Context, on: Boolean) = sp(context).edit().putBoolean("undo_commit", on).apply()
 
+    /** 変換ミスのメモ（1行に「読み<TAB>出てほしい表記」）。 */
+    fun mistakes(context: Context) = sp(context).getString("mistakes", "") ?: ""
+    fun setMistakes(context: Context, v: String) = sp(context).edit().putString("mistakes", v).apply()
+
     /** 設定画面の試し打ちを、閉じたら自動で消す。 */
     fun trialAutoClear(context: Context) = sp(context).getBoolean("trial_auto_clear", true)
     fun setTrialAutoClear(context: Context, on: Boolean) = sp(context).edit().putBoolean("trial_auto_clear", on).apply()

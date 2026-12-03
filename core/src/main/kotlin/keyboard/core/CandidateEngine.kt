@@ -11,7 +11,7 @@ data class Candidate(
     val kind: Kind,
     val words: List<Word> = emptyList(),
 ) {
-    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, ENGLISH, TYPO, NEXT, SEGMENT, HIRAGANA, KATAKANA }
+    enum class Kind { HISTORY, CONVERSION, WORD, PREDICTION, USER, KAOMOJI, SYMBOL, DATE, EMOJI, ENGLISH, TYPO, NEXT, SHRINK, EXTEND, SEGMENT, HIRAGANA, KATAKANA }
 }
 
 /**
@@ -54,7 +54,7 @@ class CandidateEngine(
      * AI（zenz）にどれが自然か選んでもらうための候補（箸／橋、精度／制度 など）。
      */
     fun sentenceAlternatives(input: String, base: List<Word>? = null, perWord: Int = 3, limit: Int = 16): List<List<Word>> {
-        val best = base ?: converter?.bestPath(input).orEmpty()
+        val best = base ?: bestPath(input)
         if (best.isEmpty()) return emptyList()
         val lex = lexicons()
         val out = ArrayList<List<Word>>()
@@ -126,7 +126,8 @@ class CandidateEngine(
 
     /** 出さない候補を除く（消した候補、オフのときは絵文字入り）。ひらがな・カタカナはいつも残す。 */
     private fun visible(c: Candidate): Boolean {
-        if (c.kind == Candidate.Kind.HIRAGANA || c.kind == Candidate.Kind.KATAKANA) return true
+        if (c.kind == Candidate.Kind.HIRAGANA || c.kind == Candidate.Kind.KATAKANA ||
+            c.kind == Candidate.Kind.SHRINK || c.kind == Candidate.Kind.EXTEND) return true
         if (c.surface in blocked) return false
         if (!emojiInConversion && hasEmoji(c.surface)) return false
         return true
@@ -154,7 +155,7 @@ class CandidateEngine(
      * 漢字やカタカナのない短い語（は・に・です など）は前の語にくっつける（今日｜は → 今日は）。
      */
     fun firstSegmentLength(input: String): Int {
-        val path = converter?.bestPath(input).orEmpty()
+        val path = bestPath(input)
         if (path.isEmpty()) return input.length
         return segments(path).first().sumOf { it.reading.length }.coerceIn(1, input.length)
     }
@@ -168,7 +169,9 @@ class CandidateEngine(
         val out = ArrayList<MutableList<Word>>()
         for (w in path) {
             val prev = out.lastOrNull()?.lastOrNull()
-            val attach = prev != null && (Pos.isFunction(w.lid) || Pos.isPrefix(prev.rid) || isFunctionWord(w))
+            // 前の文節が助詞などだけ（文の頭の「に」など）なら、次の語もそこにくっつける
+            val onlyFunction = out.lastOrNull()?.all { Pos.isFunction(it.lid) || isFunctionWord(it) } == true
+            val attach = prev != null && (Pos.isFunction(w.lid) || Pos.isPrefix(prev.rid) || isFunctionWord(w) || onlyFunction)
             if (attach) out.last() += w else out += mutableListOf(w)
         }
         return out
@@ -231,8 +234,28 @@ class CandidateEngine(
     /** 文脈のデータ（一緒に使われやすい言葉）。 */
     var context: ContextModel? = null
 
+    /** 自分が続けて確定した語の組み合わせ（学習）。 */
+    val pairs = UserPairs()
+
+    /**
+     * 入力欄のカーソルの前の文（確定済み）。変換の最初の語との組み合わせを見るのに使う。
+     * キーボード側が入力のたびに入れる。
+     */
+    var leftContext: String = ""
+
+    /** 直前に確定した最後の語（続けて確定した組み合わせを覚えるため）。 */
+    private var lastWord: String? = null
+
+    /** カーソルを動かしたなど、前の文とのつながりが切れたときに呼ぶ。 */
+    fun resetContext() {
+        lastWord = null
+    }
+
     private val converter: Converter?
-        get() = system?.let { sys -> Converter({ lexicons() }, sys, context) }
+        get() = system?.let { sys -> Converter({ lexicons() }, sys, context, pairs.takeIf { learningEnabled }) }
+
+    /** いちばん良い語の並び（入力欄の前の文も見る）。 */
+    fun bestPath(input: String, left: String = leftContext): List<Word> = converter?.bestPath(input, left).orEmpty()
 
     fun candidates(input: String): List<Candidate> {
         if (input.isEmpty()) return emptyList()
@@ -249,7 +272,7 @@ class CandidateEngine(
 
         // 2. 文全体の変換
         val conv = converter
-        val best = conv?.bestPath(input).orEmpty()
+        val best = conv?.bestPath(input, leftContext).orEmpty()
         // 数＋名詞（いち＋きょうか → 一教科・1教科）。文全体の変換が数で始まっていなければ、いちばん前に出す
         val counted = numberNounCandidates(input, lex)
         val startsWithNumber = best.firstOrNull()?.lid in Converter.NUMBER_IDS
@@ -375,7 +398,7 @@ class CandidateEngine(
         val words = lex.flatMap { it.lookup(r) }.sortedBy { standalone(it) }.distinctBy { it.surface }
         if (learningEnabled) for (s in history.recent(r)) add(Candidate(s, n, Candidate.Kind.HISTORY, listOfNotNull(words.firstOrNull { it.surface == s })))
         words.take(1).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
-        val best = converter?.bestPath(r).orEmpty()
+        val best = bestPath(r)
         if (best.isNotEmpty()) add(Candidate(best.joinToString("") { it.surface }, n, Candidate.Kind.CONVERSION, best))
         words.drop(1).take(40).forEach { add(Candidate(it.surface, n, Candidate.Kind.WORD, listOf(it))) }
         DateWords.candidates(r, clock()).forEach { add(Candidate(it, n, Candidate.Kind.DATE)) }
@@ -412,6 +435,22 @@ class CandidateEngine(
                 c.words.forEach { history.record(it) }
             }
         }
+        learnPairs(c)
+    }
+
+    /** 続けて確定した語の組み合わせを覚える（直前に確定した語 → この候補の語 → …）。 */
+    private fun learnPairs(c: Candidate) {
+        val words = c.words.map { it.surface }.ifEmpty { listOf(c.surface) }
+        if (c.kind in NO_PAIR_KINDS) {
+            lastWord = null
+            return
+        }
+        var prev = lastWord
+        for (w in words) {
+            if (prev != null) pairs.record(prev, w)
+            prev = w
+        }
+        lastWord = prev
     }
 
     companion object {
@@ -428,6 +467,11 @@ class CandidateEngine(
         }
 
         private const val PREDICT_LIMIT = 10
+
+        /** 組み合わせを覚えない候補（日付・絵文字・顔文字・記号・次の言葉）。 */
+        private val NO_PAIR_KINDS = setOf(
+            Candidate.Kind.DATE, Candidate.Kind.EMOJI, Candidate.Kind.KAOMOJI, Candidate.Kind.SYMBOL, Candidate.Kind.NEXT,
+        )
 
         /** 絵文字（サロゲートペアの絵文字・異体字セレクタ付き）が入っているか。★♪ のような記号は含めない。 */
         fun hasEmoji(s: String): Boolean {

@@ -10,12 +10,15 @@
 数える組み合わせ：
   1. となり合う2語（前の語に漢字かカタカナがあるもの）
   2. ひらがなの語（助詞など）を3つまで挟んだ、漢字かカタカナのある語どうし（雨｜が｜降っ → 雨・降っ）
-2回以上出た組み合わせだけを出力する。今はひらがなで書くことが多い語（下さい・出来る・良い など）は数えない。
+MIN_COUNT 回以上出た組み合わせだけを出力する。今はひらがなで書くことが多い語（下さい・出来る・良い など）は数えない。
 
-使い方：python3 tools/build_context_model.py jpn_sentences.tsv.bz2 <Mozc の辞書のフォルダ> > data/dictionary/context.tsv
+使い方：python3 tools/build_context_model.py <Mozc の辞書のフォルダ> jpn_sentences.tsv.bz2 wiki.txt > data/dictionary/context.tsv
+  （wiki.txt は tools/extract_wikipedia.py で作る。MIN_COUNT=3 で3回以上の組み合わせだけ）
 出力：語1<TAB>語2<TAB>回数
 """
 import bz2
+import multiprocessing
+import os
 import collections
 import re
 import sys
@@ -105,40 +108,84 @@ def segment(text, n, conn, lex):
     return out[::-1]
 
 
-def main():
-    corpus, mozc = sys.argv[1], Path(sys.argv[2])
-    n, conn, lex = load(mozc)
+_G = {}
+
+
+def _init(mozc):
+    _G["n"], _G["conn"], _G["lex"] = load(Path(mozc))
+
+
+def count_chunk(lines):
+    """文の束を単語に分けて、組み合わせと語の回数を数える（別のプロセスで動く）。"""
+    n, conn, lex = _G["n"], _G["conn"], _G["lex"]
     counts = collections.Counter()
     unigrams = collections.Counter()
-    with bz2.open(corpus, "rt", encoding="utf-8") as f:
-        for k, line in enumerate(f):
-            c = line.rstrip("\n").split("\t")
-            if len(c) < 3:
+    for text in lines:
+        for sent in re.split(r"[。！？!?「」『』（）()、,，\s]+", unicodedata.normalize("NFKC", text)):
+            if not sent:
                 continue
-            for sent in re.split(r"[。！？!?「」『』（）()、,，\s]+", unicodedata.normalize("NFKC", c[2])):
-                if not sent:
-                    continue
-                words = segment(sent, n, conn, lex)
-                unigrams.update(words)
-                last_content, gap = None, 0
-                for a, b in zip([None] + words, words):
-                    # となり合う2語：前の語に漢字かカタカナがあるもの（助詞のあとの語には付けない：は｜死 を防ぐ）
-                    if a is not None and HAS_CONTENT.search(a) and a not in STYLE_SKIP and b not in STYLE_SKIP:
-                        counts[(a, b)] += 1
-                    if HAS_CONTENT.search(b):
-                        if last_content is not None and a != last_content and gap <= 3 \
-                                and last_content not in STYLE_SKIP and b not in STYLE_SKIP:
-                            counts[(last_content, b)] += 1
-                        last_content, gap = b, 0
-                    elif HIRAGANA.match(b):
-                        gap += 1
-                    else:
-                        last_content, gap = None, 0
-            if k % 20000 == 0:
-                print(f"{k} 文", file=sys.stderr)
-    pairs = [(a, b, m) for (a, b), m in counts.items() if m >= 2]
+            words = segment(sent, n, conn, lex)
+            unigrams.update(words)
+            last_content, gap = None, 0
+            for a, b in zip([None] + words, words):
+                # となり合う2語：前の語に漢字かカタカナがあるもの（助詞のあとの語には付けない：は｜死 を防ぐ）
+                if a is not None and HAS_CONTENT.search(a) and a not in STYLE_SKIP and b not in STYLE_SKIP:
+                    counts[(a, b)] += 1
+                if HAS_CONTENT.search(b):
+                    if last_content is not None and a != last_content and gap <= 3 \
+                            and last_content not in STYLE_SKIP and b not in STYLE_SKIP:
+                        counts[(last_content, b)] += 1
+                    last_content, gap = b, 0
+                elif HIRAGANA.match(b):
+                    gap += 1
+                else:
+                    last_content, gap = None, 0
+    return counts, unigrams
+
+
+def read_corpus(path):
+    """Tatoeba の jpn_sentences.tsv.bz2（3列目が文）か、1行1文のテキスト（.txt か .txt.bz2）。"""
+    opener = bz2.open if path.endswith(".bz2") else open
+    with opener(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if ".tsv" in path:
+                c = line.split("\t")
+                if len(c) >= 3:
+                    yield c[2]
+            elif line:
+                yield line
+
+
+def chunks(it, size):
+    buf = []
+    for x in it:
+        buf.append(x)
+        if len(buf) >= size:
+            yield buf
+            buf = []
+    if buf:
+        yield buf
+
+
+def main():
+    mozc, corpora = sys.argv[1], sys.argv[2:]
+    min_count = int(os.environ.get("MIN_COUNT", "3"))
+    counts = collections.Counter()
+    unigrams = collections.Counter()
+    with multiprocessing.Pool(os.cpu_count(), initializer=_init, initargs=(mozc,)) as pool:
+        for path in corpora:
+            done = 0
+            for c, u in pool.imap_unordered(count_chunk, chunks(read_corpus(path), 5000)):
+                counts.update(c)
+                unigrams.update(u)
+                done += 5000
+                if done % 100000 == 0:
+                    print(f"{path}: {done} 文", file=sys.stderr)
+    pairs = [(a, b, m) for (a, b), m in counts.items() if m >= min_count]
     used = {w for a, b, _ in pairs for w in (a, b)}
-    print("# 語1<TAB>語2<TAB>回数、語1 が空の行は語の回数。tools/build_context_model.py で作る（Tatoeba CC BY 2.0 FR を Mozc の辞書で単語に分けて数えた）")
+    print("# 語1<TAB>語2<TAB>回数、語1 が空の行は語の回数。tools/build_context_model.py で作る"
+          "（Tatoeba CC BY 2.0 FR と Wikipedia 日本語版 CC BY-SA 4.0 の文を Mozc の辞書で単語に分けて数えた）")
     print(f"\t#total\t{sum(unigrams.values())}")
     for w in sorted(used):
         print(f"\t{w}\t{unigrams[w]}")
