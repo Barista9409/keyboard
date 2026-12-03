@@ -100,9 +100,14 @@ jobs:
           KEYBOARD_KEYSTORE_PASSWORD: ${{ secrets.KEYBOARD_KEYSTORE_PASSWORD || vars.KEYBOARD_KEYSTORE_PASSWORD }}
           KEYBOARD_KEY_ALIAS: keyboard
           KEYBOARD_KEY_PASSWORD: ${{ secrets.KEYBOARD_KEY_PASSWORD || vars.KEYBOARD_KEY_PASSWORD }}
+        # Maven Central が「アクセスが多すぎる」（429）で断ることがあるので、失敗したら1分待って3回まで
         run: |
-          ./gradlew --no-daemon -p core test
-          ./gradlew --no-daemon :app:publishUpdate
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon -p core test && ./gradlew --no-daemon :app:publishUpdate; then exit 0; fi
+            echo "失敗（$i 回目）。1分待ってやり直します"
+            sleep 60
+          done
+          exit 1
 
       - name: GitHub のリリースを作る
         if: steps.ver.outputs.skip == 'false'
