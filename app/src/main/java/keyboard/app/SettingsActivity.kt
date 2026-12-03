@@ -93,7 +93,7 @@ class SettingsActivity : Activity() {
         }
         if (section == null) {
             showNotesOnceAfterUpdate()
-            showCrashLog()
+            // エラーの記録は自動では出さない（設定 → アプリ →「エラーの記録」で見る）
         }
     }
 
@@ -692,6 +692,14 @@ class SettingsActivity : Activity() {
         box.addView(linkRow("変更履歴") { showHistory() })
         box.addView(divider())
         box.addView(linkRow("使っているデータのライセンス") { showLicenses() })
+        box.addView(divider())
+        box.addView(linkRow("エラーの記録", CrashLog.summary(this) ?: "なし") {
+            if (CrashLog.read(this) == null) {
+                android.widget.Toast.makeText(this, "エラーの記録はありません", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                showCrashLog()
+            }
+        })
     }
 
     private fun installPermissionText() = if (updater.canInstall()) "許可済み" else "未許可（更新に必要。タップして許可）"
@@ -790,7 +798,7 @@ class SettingsActivity : Activity() {
             setTextIsSelectable(true)
         }
         AlertDialog.Builder(this)
-            .setTitle("前回のエラーの記録")
+            .setTitle("エラーの記録")
             .setView(ScrollView(this).apply { addView(tv) })
             .setPositiveButton("コピーして消す") { _, _ ->
                 getSystemService(android.content.ClipboardManager::class.java)

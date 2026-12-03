@@ -27,7 +27,8 @@ class KeyboardApp : Application() {
 
 /**
  * 落ちたとき・失敗したときの記録。
- * 次に設定画面を開くと内容を表示し、コピーして送れるようにする（実機の不具合を調べるため）。
+ * 設定 → アプリ →「エラーの記録」で見て、コピーして送れる（実機の不具合を調べるため）。自動では出さない。
+ * 同じ失敗が続くときは、件数だけ数えて、記録を何度も足さない。
  */
 object CrashLog {
     private const val FILE = "crash.txt"
@@ -63,9 +64,12 @@ object CrashLog {
             "?"
         }
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.JAPAN).format(Date())
-        val entry = "■ $time　$title\n版 $version / Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）/ ${Build.MODEL}\n$sw\n"
         val f = File(context.filesDir, FILE)
         val old = if (f.exists()) f.readText() else ""
+        // 同じ版の同じ失敗がもう記録されていれば、足さない
+        val key = "$title\n版 $version "
+        if (key in old) return
+        val entry = "■ $time　$title\n版 $version / Android ${Build.VERSION.RELEASE}（API ${Build.VERSION.SDK_INT}）/ ${Build.MODEL}\n$sw\n"
         f.writeText((entry + old).take(MAX))
     }
 
@@ -73,6 +77,14 @@ object CrashLog {
     fun read(context: Context): String? {
         val f = File(context.filesDir, FILE)
         return if (f.exists()) f.readText().takeIf { it.isNotBlank() } else null
+    }
+
+    /** 設定に出す一行（件数と最新の見出し）。なければ null。 */
+    fun summary(context: Context): String? {
+        val log = read(context) ?: return null
+        val titles = log.lines().filter { it.startsWith("■ ") }
+        val latest = titles.firstOrNull()?.substringAfter("　").orEmpty()
+        return "${titles.size} 件（最新：$latest）"
     }
 
     fun clear(context: Context) {
