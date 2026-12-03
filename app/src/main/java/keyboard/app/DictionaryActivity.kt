@@ -538,7 +538,7 @@ class DictionaryActivity : Activity() {
     private fun deleteChosen() {
         if (chosen.isEmpty()) return toast("消すものを選んでください")
         val builtin = chosen.count { it.builtin }
-        val preview = chosen.take(300).joinToString("\n") { "・" + it.word } + if (chosen.size > 300) "\n…ほか ${chosen.size - 300} 件" else ""
+        val preview = chosen.take(200).joinToString("\n") { "・" + it.word } + if (chosen.size > 200) "\n…ほか ${chosen.size - 200} 件" else ""
         val tv = TextView(this).apply {
             text = preview
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -548,7 +548,11 @@ class DictionaryActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("選んだ ${chosen.size} 件を消しますか？")
             .setMessage(if (builtin > 0) "最初から入っている $builtin 件は非表示にします" else null)
-            .setView(android.widget.ScrollView(this).apply { addView(tv) })
+            // 一覧は高さを決めてその中でスクロール（長いと「消す」ボタンが画面の外に出てしまうため）
+            .setView(android.widget.FrameLayout(this).apply {
+                addView(android.widget.ScrollView(this@DictionaryActivity).apply { addView(tv) },
+                    android.widget.FrameLayout.LayoutParams(MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.4f).toInt()))
+            })
             .setPositiveButton("消す") { _, _ ->
                 for (e in chosen.toList()) if (e.builtin) e.hidden = true else dict.remove(e)
                 toast("${chosen.size} 件を消しました")
