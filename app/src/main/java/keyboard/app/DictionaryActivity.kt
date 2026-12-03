@@ -38,7 +38,7 @@ class DictionaryActivity : Activity() {
     private val dp get() = resources.displayMetrics.density
     private val dict get() = Engine.dictionary
 
-    private var group = DictGroup.NORMAL
+    private var group = DictGroup.KAOMOJI
     private var query = ""
     private var category: String? = null
     private var sort = Sort.USAGE
@@ -75,8 +75,9 @@ class DictionaryActivity : Activity() {
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         normalTab = chip(DictGroup.NORMAL.label) { selectGroup(DictGroup.NORMAL) }
         kaomojiTab = chip(DictGroup.KAOMOJI.label) { selectGroup(DictGroup.KAOMOJI) }
-        tabs.addView(normalTab, chipParams(1f))
+        // 顔文字を左（いちばん使うので）
         tabs.addView(kaomojiTab, chipParams(1f))
+        tabs.addView(normalTab, chipParams(1f))
         col.addView(tabs)
 
         col.addView(EditText(this).apply {
