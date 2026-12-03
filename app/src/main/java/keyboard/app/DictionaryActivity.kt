@@ -128,6 +128,8 @@ class DictionaryActivity : Activity() {
         val act = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         deleteButton = Button(this).apply { text = "選んだ 0 件を消す"; setOnClickListener { deleteChosen() } }
         act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
+        act.addView(onlyChosenButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         selectBar.addView(act)
         col.addView(selectBar)
@@ -187,6 +189,7 @@ class DictionaryActivity : Activity() {
         if (!showHidden) list = list.filter { !it.hidden }
         category?.let { c -> list = list.filter { it.category == c } }
         if (query.isNotEmpty()) list = list.filter { e -> e.word.contains(query) || e.readings.any { it.contains(query) } }
+        if (selecting && onlyChosen) list = list.filter { it in chosen }
         rows = when (sort) {
             Sort.USAGE -> list.sortedWith(compareByDescending<DictEntry> { it.favorite }.thenByDescending { it.count }.thenBy { it.order })
             Sort.READING -> list.sortedBy { it.readings.firstOrNull() ?: "￿" }
@@ -380,19 +383,30 @@ class DictionaryActivity : Activity() {
 
     private var selecting = false
     private val chosen = LinkedHashSet<DictEntry>()
+
+    /** 選んだものだけを一覧に出す（何が選ばれたか確かめる・外すため）。 */
+    private var onlyChosen = false
+    private lateinit var onlyChosenButton: Button
+
+    private fun toggleOnlyChosen() {
+        onlyChosen = !onlyChosen
+        onlyChosenButton.text = if (onlyChosen) "全部を表示" else "選んだものだけ表示"
+        reload()
+    }
     private lateinit var selectBar: LinearLayout
     private lateinit var deleteButton: Button
 
     private fun setSelecting(on: Boolean) {
         selecting = on
         chosen.clear()
+        if (onlyChosen) toggleOnlyChosen()
         selectBar.visibility = if (on) View.VISIBLE else View.GONE
         updateChosen()
     }
 
     private fun updateChosen() {
         deleteButton.text = "選んだ ${chosen.size} 件を消す"
-        adapter.notifyDataSetChanged()
+        if (onlyChosen) reload() else adapter.notifyDataSetChanged()
     }
 
     /** 今の一覧（検索・カテゴリで絞った中）から、長い文を全部選ぶ。長さは選ぶ。 */
@@ -424,8 +438,17 @@ class DictionaryActivity : Activity() {
     private fun deleteChosen() {
         if (chosen.isEmpty()) return toast("消すものを選んでください")
         val builtin = chosen.count { it.builtin }
+        val preview = chosen.take(300).joinToString("\n") { "・" + it.word } + if (chosen.size > 300) "\n…ほか ${chosen.size - 300} 件" else ""
+        val tv = TextView(this).apply {
+            text = preview
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            val p = (20 * dp).toInt()
+            setPadding(p, (8 * dp).toInt(), p, 0)
+        }
         AlertDialog.Builder(this)
-            .setMessage("選んだ ${chosen.size} 件を消しますか？" + if (builtin > 0) "\n（最初から入っている $builtin 件は非表示にします）" else "")
+            .setTitle("選んだ ${chosen.size} 件を消しますか？")
+            .setMessage(if (builtin > 0) "最初から入っている $builtin 件は非表示にします" else null)
+            .setView(android.widget.ScrollView(this).apply { addView(tv) })
             .setPositiveButton("消す") { _, _ ->
                 for (e in chosen.toList()) if (e.builtin) e.hidden = true else dict.remove(e)
                 toast("${chosen.size} 件を消しました")
@@ -534,6 +557,7 @@ class DictionaryActivity : Activity() {
             val box = if (selecting) (if (e in chosen) "☑ " else "☐ ") else ""
             v.text = "$box$star${e.word}\n${e.readings.joinToString(" ").ifEmpty { "（読みなし）" }}$cat$count${if (e.hidden) "　非表示" else ""}"
             v.setTextColor(if (e.hidden) Color.GRAY else UiColors.text)
+            v.setBackgroundColor(if (selecting && e in chosen) 0x33FF5252 else Color.TRANSPARENT)
             return v
         }
     }
