@@ -41,6 +41,12 @@ class ConversionEval {
                 "\uEE00" + KanaConvert.toKatakana(r) + "\uEE01\t" + want + "\t" + alts.joinToString("|") + "\n"
             })
         }
+        // 作業用：文節の区切りを表示する
+        System.getenv("SEG_FILE")?.let { File(it).readLines().filter { l -> l.isNotBlank() } }?.forEach { t ->
+            val path = e.candidates(t).first().words
+            println("SEG $t → " + e.segments(path).joinToString(" | ") { seg -> seg.joinToString("") { it.surface } } +
+                "    [" + path.joinToString("/") { it.surface } + "]")
+        }
         System.getenv("TYPO_FILE")?.let { File(it).readLines().filter { l -> l.isNotBlank() } }?.forEach { t ->
             println("TYPO $t → " + e.candidates(t).take(6).joinToString(" / ") { "${it.surface}(${it.kind.name.take(3)})" })
         }

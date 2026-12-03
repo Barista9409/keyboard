@@ -65,10 +65,10 @@ class ConversionTest {
     @Test
     fun userDictionaryGroupsKaomojiAndPersistence() {
         val d = UserDictionary()
-        d.loadBuiltinKaomoji("# 顔文字\t読み\tカテゴリ\t出典\n(^^)\tにこ かおもじ\t笑顔\tmozc\n(T_T)\tえーん かおもじ\t泣き\tmozc\n")
+        d.loadBuiltinKaomoji("# 顔文字\t読み\tカテゴリ\t出典\n(^^)\tにこ かおもじ\t笑\tmozc\n(T_T)\tえーん かおもじ\t悲\tmozc\n")
         d.add("山田", listOf("やまだ"), DictGroup.NORMAL)
         assertEquals(listOf("(^^)"), d.kaomojiFor("にこ"))
-        assertEquals(listOf("笑顔", "泣き"), d.kaomojiCategories)
+        assertEquals(listOf("感情/喜び", "感情/哀しみ"), d.kaomojiCategories)
 
         val tears = d.find("(T_T)", DictGroup.KAOMOJI)!!
         tears.favorite = true

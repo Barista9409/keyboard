@@ -51,6 +51,14 @@ class ItemPanel(
 
     private val dp = resources.displayMetrics.density
     private val tabs = LinearLayout(context).apply { orientation = HORIZONTAL }
+
+    /** 2段目のタブ（「感情/喜び」のように / で分けた名前のときの小分類）。 */
+    private val subTabs = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private val subScroll = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(subTabs)
+        visibility = GONE
+    }
     private val grid = GridView(context)
     private var items: List<String> = emptyList()
     private val backButton: TextView
@@ -121,6 +129,7 @@ class ItemPanel(
             isHorizontalScrollBarEnabled = false
             addView(tabs)
         }, LayoutParams(LayoutParams.MATCH_PARENT, (40 * dp).toInt()))
+        addView(subScroll, LayoutParams(LayoutParams.MATCH_PARENT, (34 * dp).toInt()))
 
         grid.numColumns = columns
         val m = (2 * dp).toInt()
@@ -164,24 +173,42 @@ class ItemPanel(
         showCategory()
     }
 
+    private fun groupOf(name: String) = name.substringBefore('/')
+
+    /** タブを作る。名前に / があれば、1段目は大分類、2段目は小分類。 */
     private fun buildTabs() {
         tabs.removeAllViews()
-        categories.forEachIndexed { i, (name, _) ->
-            tabs.addView(TextView(context).apply {
-                text = name
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setTextColor(Theme.text)
-                val p = (14 * dp).toInt()
-                setPadding(p, 0, p, 0)
-                setBackgroundColor(if (i == selected) Theme.charKey else Theme.background)
-                setOnClickListener {
-                    selected = i
-                    refresh()
-                    grid.setSelection(0)
-                }
+        subTabs.removeAllViews()
+        val current = categories.getOrNull(selected)?.first.orEmpty()
+        val groups = categories.map { groupOf(it.first) }.distinct()
+        for (g in groups) {
+            val first = categories.indexOfFirst { groupOf(it.first) == g }
+            tabs.addView(tab(g, groupOf(current) == g, 14f) {
+                selected = first
+                refresh()
+                grid.setSelection(0)
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
+        val subs = categories.withIndex().filter { '/' in it.value.first && groupOf(it.value.first) == groupOf(current) }
+        subScroll.visibility = if (subs.isEmpty()) GONE else VISIBLE
+        for ((i, c) in subs) {
+            subTabs.addView(tab(c.first.substringAfter('/'), i == selected, 13f) {
+                selected = i
+                refresh()
+                grid.setSelection(0)
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    private fun tab(label: String, on: Boolean, sp: Float, onClick: () -> Unit) = TextView(context).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextColor(Theme.text)
+        val p = (14 * dp).toInt()
+        setPadding(p, 0, p, 0)
+        setBackgroundColor(if (on) Theme.charKey else Theme.background)
+        setOnClickListener { onClick() }
     }
 
     private fun showCategory() {

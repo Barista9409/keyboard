@@ -156,15 +156,26 @@ class CandidateEngine(
     fun firstSegmentLength(input: String): Int {
         val path = converter?.bestPath(input).orEmpty()
         if (path.isEmpty()) return input.length
-        var len = path[0].reading.length
-        for (w in path.drop(1)) {
-            if (!isFunctionWord(w)) break
-            len += w.reading.length
-        }
-        return len.coerceIn(1, input.length)
+        return segments(path).first().sumOf { it.reading.length }.coerceIn(1, input.length)
     }
 
-    private fun isFunctionWord(w: Word): Boolean = w.surface == w.reading && w.reading in FUNCTION_WORDS
+    /**
+     * 語の並びを文節に分ける。品詞で決める（Mozc の id.def）：
+     * 助詞・助動詞・接尾・非自立の語は前の語にくっつけ、接頭詞のあとの語はその接頭詞にくっつける。
+     * 例：今日｜は｜いい｜天気｜です → 今日は｜いい｜天気です
+     */
+    fun segments(path: List<Word>): List<List<Word>> {
+        val out = ArrayList<MutableList<Word>>()
+        for (w in path) {
+            val prev = out.lastOrNull()?.lastOrNull()
+            val attach = prev != null && (Pos.isFunction(w.lid) || Pos.isPrefix(prev.rid) || isFunctionWord(w))
+            if (attach) out.last() += w else out += mutableListOf(w)
+        }
+        return out
+    }
+
+    /** 辞書の品詞が分からない語（ユーザー辞書など）は、ひらがなの助詞・助動詞の表で判断する。 */
+    private fun isFunctionWord(w: Word): Boolean = w.lid == Converter.UNKNOWN_ID && w.surface == w.reading && w.reading in FUNCTION_WORDS
 
     /** カタカナ語の英字表記（読み → 英字。あんどろいど → Android）。 */
     var english: Map<String, List<String>> = emptyMap()

@@ -57,7 +57,8 @@ class UserDictionary {
 
     /** 顔文字のカテゴリ（パネルのタブの順）。 */
     val kaomojiCategories: List<String>
-        get() = categoryCache ?: entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct().toList()
+        get() = categoryCache ?: entries.asSequence().filter { it.group == DictGroup.KAOMOJI }.map { it.category }.distinct()
+            .sortedWith(compareBy({ KaomojiCategories.rank(it) }, { it })).toList()
             .also { categoryCache = it }
 
     /** 最初から入っている顔文字（kaomoji.tsv：顔文字・読み・カテゴリ・出典）を読む。 */
@@ -68,7 +69,7 @@ class UserDictionary {
             if (line.isBlank() || line.startsWith("#")) continue
             val c = line.split('\t')
             if (c.size < 3) continue
-            entries += DictEntry(c[0], c[1].split(' ').filter { it.isNotEmpty() }, DictGroup.KAOMOJI, c[2], builtin = true, order = orderSeq++)
+            entries += DictEntry(c[0], c[1].split(' ').filter { it.isNotEmpty() }, DictGroup.KAOMOJI, KaomojiCategories.of(c[2]), builtin = true, order = orderSeq++)
         }
     }
 
@@ -85,7 +86,7 @@ class UserDictionary {
                     entries += DictEntry(
                         word = c[1], readings = c[2].split(' ').filter { it.isNotEmpty() },
                         group = runCatching { DictGroup.valueOf(c[3]) }.getOrDefault(DictGroup.NORMAL),
-                        category = c[4], builtin = false, hidden = c[5] == "1",
+                        category = if (c[3] == DictGroup.KAOMOJI.name) KaomojiCategories.of(c[4]) else c[4], builtin = false, hidden = c[5] == "1",
                         count = c[6].toIntOrNull() ?: 0, favorite = c[7] == "1",
                         order = c[8].toLongOrNull() ?: orderSeq++,
                     )
@@ -123,7 +124,8 @@ class UserDictionary {
     private fun flag(b: Boolean) = if (b) "1" else "0"
 
     fun add(word: String, readings: List<String>, group: DictGroup, category: String = ""): DictEntry {
-        val e = DictEntry(word, readings.filter { it.isNotBlank() }, group, category.ifBlank { if (group == DictGroup.KAOMOJI) "その他" else "" }, builtin = false, order = orderSeq++)
+        val cat = if (group == DictGroup.KAOMOJI) KaomojiCategories.of(category) else category
+        val e = DictEntry(word, readings.filter { it.isNotBlank() }, group, cat, builtin = false, order = orderSeq++)
         entries += e
         invalidate()
         return e

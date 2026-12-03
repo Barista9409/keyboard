@@ -122,7 +122,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         // テーマの色を先に決めてから作る（パネルは作るときの色を使うため）
         Theme.use(Theme.resolve(this, Prefs.theme(this)))
         val kv = KeyboardView(this, this)
-        val bar = CandidateBar(this, { commitCandidate(it) }, { toggleExpand() }, { removeCandidate(it) })
+        val bar = CandidateBar(this, { commitCandidate(it) }, { toggleExpand() })
         val symbols = ItemPanel(this, this, itemTextSp = 20f).apply {
             wideCategories = setOf(CLIP_TAB)
             emptyMessages = mapOf(CLIP_TAB to "コピーした文字がここに出ます（長押しで消す）")
@@ -454,24 +454,6 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             } else {
                 switchTo(Mode.KAOMOJI)
             }
-        }
-    }
-
-    /** 候補の長押し：その候補を消す（学習からも消し、これからは出さない。辞書の画面で戻せる）。 */
-    private fun removeCandidate(index: Int) {
-        val c = candidates.getOrNull(index) ?: return
-        if (c.kind == Candidate.Kind.HIRAGANA || c.kind == Candidate.Kind.KATAKANA) return
-        engine.block(c.surface)
-        Engine.saveSoon()
-        Toast.makeText(this, "「${c.surface}」を候補から消しました（設定 → 辞書 → 消した候補 で戻せます）", Toast.LENGTH_SHORT).show()
-        when {
-            en.isNotEmpty() -> englishChanged()
-            composer.isEmpty -> {
-                candidates = candidates.filterIndexed { i, _ -> i != index }
-                selected = -1
-                refresh()
-            }
-            else -> textChanged()
         }
     }
 
