@@ -641,12 +641,16 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
         }
         val input = composer.text
         val start = composingStart
-        if (c.kind == Candidate.Kind.SYMBOL && c.surface.length == 2 && c.surface[0] in OPEN_BRACKETS) {
+        if (isBracketPair(c.surface)) {
             // 括弧の組は、カーソルを内側に置く（「|」）
             ic.commitText(c.surface.substring(0, 1), 1)
             ic.commitText(c.surface.substring(1), 0)
         } else {
             ic.commitText(c.surface, 1)
+        }
+        // 変換で使った顔文字は、お気に入りにする（パネルの「よく使う」の先頭に。お気に入り以外を非表示にしても残る）
+        if (c.kind == Candidate.Kind.KAOMOJI && Engine.userDictionaryReady) {
+            Engine.dictionary.find(c.surface, DictGroup.KAOMOJI)?.let { if (!it.favorite) it.favorite = true }
         }
         if (!isPassword) {
             engine.learn(input, c)
@@ -661,7 +665,7 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             // 全部確定した：⌫ で取り消せるようにし、次の言葉の候補を出す
             lastCommit = if (c.kind == Candidate.Kind.NEXT) null else c.surface to input.substring(0, c.readingLength)
             // 確定したあとのカーソル位置（括弧の組は内側）。わからなければ次の通知の位置を使う
-            val bracket = c.kind == Candidate.Kind.SYMBOL && c.surface.length == 2 && c.surface[0] in OPEN_BRACKETS
+            val bracket = isBracketPair(c.surface)
             val end = if (bracket) 1 else c.surface.length
             afterCommitAt = if (start >= 0 && c.kind != Candidate.Kind.NEXT) start + end else -1
             afterCommitPending = afterCommitAt < 0
@@ -808,6 +812,14 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
 
         /** 括弧の組の始まり（この字で始まる2文字の記号は、カーソルを内側に置く）。 */
         private const val OPEN_BRACKETS = "（〔［〘〚｛〈《«‹「『【‘“〝([{<"
+        private const val CLOSE_BRACKETS = "）〕］〙〛｝〉》»›」』】’”〟)]}>"
+
+        /** 括弧の組（（）「」 など）か。どの種類の候補でも、確定したらカーソルを内側に置く。 */
+        fun isBracketPair(s: String): Boolean {
+            if (s.length != 2) return false
+            val i = OPEN_BRACKETS.indexOf(s[0])
+            return i >= 0 && CLOSE_BRACKETS.getOrNull(i) == s[1]
+        }
 
         /** 記号パネルの「コピー」タブの名前。 */
         private const val CLIP_TAB = "コピー"

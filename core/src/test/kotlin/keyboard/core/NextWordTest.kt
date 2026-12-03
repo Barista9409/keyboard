@@ -82,4 +82,14 @@ class NextWordTest {
         val d2 = UserDictionary().apply { loadBuiltinKaomoji(tsv); loadUserData(d.serialize()) }
         assertEquals(listOf("行動/挨拶"), d2.kaomojiCategories)
     }
+
+    @Test
+    fun deleteBuiltinIsSaved() {
+        val tsv = "# x\n(^^)\tわら\t笑\tx\n(T_T)\tえーん\t悲\tx\n"
+        val d = UserDictionary().apply { loadBuiltinKaomoji(tsv) }
+        d.delete(d.find("(^^)", DictGroup.KAOMOJI)!!)
+        val d2 = UserDictionary().apply { loadBuiltinKaomoji(tsv); loadUserData(d.serialize()) }
+        assertTrue(d2.find("(^^)", DictGroup.KAOMOJI) == null)
+        assertTrue(d2.find("(T_T)", DictGroup.KAOMOJI) != null)
+    }
 }

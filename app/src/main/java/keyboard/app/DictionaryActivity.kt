@@ -126,16 +126,24 @@ class DictionaryActivity : Activity() {
         pick.addView(Button(this).apply { text = "非表示を選ぶ"; setOnClickListener { pickHidden() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         pick.addView(Button(this).apply { text = "全部／解除"; setOnClickListener { pickAll() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         selectBar.addView(pick)
-        val act = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        deleteButton = Button(this).apply { text = "選んだ 0 件を消す"; setOnClickListener { deleteChosen() } }
-        act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-        act.addView(Button(this).apply { text = "表示に戻す"; setOnClickListener { unhideChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-        act.addView(Button(this).apply { text = "読みを外す"; setOnClickListener { removeReadingDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-        act.addView(Button(this).apply { text = "分類を変える"; setOnClickListener { changeCategoryOfChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        // 顔文字：お気に入り以外を非表示に（変換にも出なくなる）
+        selectBar.addView(Button(this).apply { text = "顔文字のお気に入り以外を非表示にする"; setOnClickListener { hideNonFavorites() } })
+        // 選んだものへの操作（2段）
+        fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun btn(label: String, w: Float = 1f, f: () -> Unit) = Button(this).apply { text = label; setOnClickListener { f() } } to w
+        val act1 = row()
+        deleteButton = Button(this).apply { text = "選んだ 0 件を削除"; setOnClickListener { deleteChosen() } }
+        act1.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.4f))
+        for ((v, w) in listOf(btn("非表示にする") { hideChosen() }, btn("表示に戻す") { unhideChosen() })) {
+            act1.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, w))
+        }
+        selectBar.addView(act1)
+        val act2 = row()
         onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
-        act.addView(onlyChosenButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-        act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        selectBar.addView(act)
+        for ((v, w) in listOf(btn("読みを外す") { removeReadingDialog() }, btn("分類を変える") { changeCategoryOfChosen() }, onlyChosenButton to 1f, btn("やめる", 0.7f) { setSelecting(false) })) {
+            act2.addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, w))
+        }
+        selectBar.addView(act2)
         col.addView(selectBar)
 
         col.addView(ListView(this).apply {
@@ -419,7 +427,7 @@ class DictionaryActivity : Activity() {
     }
 
     private fun updateChosen() {
-        deleteButton.text = "選んだ ${chosen.size} 件を消す"
+        deleteButton.text = "選んだ ${chosen.size} 件を削除"
         if (onlyChosen) reload() else adapter.notifyDataSetChanged()
     }
 
@@ -512,6 +520,34 @@ class DictionaryActivity : Activity() {
         }
     }
 
+    /** 選んだ項目を非表示にする（変換にもパネルにも出ない。「表示に戻す」で戻せる）。 */
+    private fun hideChosen() {
+        if (chosen.isEmpty()) return toast("非表示にするものを選んでください")
+        val n = chosen.count { !it.hidden }
+        chosen.forEach { it.hidden = true }
+        toast("$n 件を非表示にしました")
+        setSelecting(false)
+        changed()
+    }
+
+    /** 顔文字のお気に入り以外を、まとめて非表示にする。 */
+    private fun hideNonFavorites() {
+        val targets = dict.entries(DictGroup.KAOMOJI).filter { !it.favorite && !it.hidden }
+        val fav = dict.entries(DictGroup.KAOMOJI).count { it.favorite }
+        if (targets.isEmpty()) return toast("非表示にする顔文字はありません")
+        AlertDialog.Builder(this)
+            .setTitle("お気に入り以外を非表示にしますか？")
+            .setMessage("お気に入りの $fav 件だけを残し、${targets.size} 件を非表示にします（変換にも出なくなります）。\n「非表示を選ぶ」→「表示に戻す」で戻せます")
+            .setPositiveButton("非表示にする") { _, _ ->
+                targets.forEach { it.hidden = true }
+                toast("${targets.size} 件を非表示にしました")
+                setSelecting(false)
+                changed()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
     /** 選んだ非表示の項目を表示に戻す。 */
     private fun unhideChosen() {
         val list = chosen.filter { it.hidden }
@@ -546,16 +582,17 @@ class DictionaryActivity : Activity() {
             setPadding(p, (8 * dp).toInt(), p, 0)
         }
         AlertDialog.Builder(this)
-            .setTitle("選んだ ${chosen.size} 件を消しますか？")
-            .setMessage(if (builtin > 0) "最初から入っている $builtin 件は非表示にします" else null)
+            .setTitle("選んだ ${chosen.size} 件を削除しますか？")
+            .setMessage("辞書から完全に消します（戻せません）。" + (if (builtin > 0) "最初から入っている顔文字 $builtin 件も消えます。" else "") +
+                "\n残しておきたいときは「非表示にする」を使ってください")
             // 一覧は高さを決めてその中でスクロール（長いと「消す」ボタンが画面の外に出てしまうため）
             .setView(android.widget.FrameLayout(this).apply {
                 addView(android.widget.ScrollView(this@DictionaryActivity).apply { addView(tv) },
                     android.widget.FrameLayout.LayoutParams(MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.4f).toInt()))
             })
-            .setPositiveButton("消す") { _, _ ->
-                for (e in chosen.toList()) if (e.builtin) e.hidden = true else dict.remove(e)
-                toast("${chosen.size} 件を消しました")
+            .setPositiveButton("削除") { _, _ ->
+                for (e in chosen.toList()) dict.delete(e)
+                toast("${chosen.size} 件を削除しました")
                 setSelecting(false)
                 changed()
             }

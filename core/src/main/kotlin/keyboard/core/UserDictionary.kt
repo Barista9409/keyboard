@@ -35,6 +35,9 @@ class DictEntry(
  */
 class UserDictionary {
     private val entries = ArrayList<DictEntry>()
+
+    /** 完全に削除した、最初から入っている項目（「D」の行で保存する。読み込み直しても出さない）。 */
+    private val deletedBuiltin = LinkedHashSet<String>()
     private var orderSeq = 0L
 
     /** 読み → 顔文字の索引（何万件あっても速く引けるように）。中身を変えたら invalidate() する。 */
@@ -81,6 +84,7 @@ class UserDictionary {
     fun loadUserData(text: String) {
         invalidate()
         entries.removeAll { !it.builtin }
+        deletedBuiltin.clear()
         val builtin = entries.filter { it.builtin }.associateBy { it.word }
         for (line in text.lineSequence()) {
             val c = line.split('\t').map { Tsv.unescape(it) }
@@ -96,6 +100,11 @@ class UserDictionary {
                     )
                 }
                 // 最初から入っている項目への変更
+                // 完全に削除した最初からの項目
+                "D" -> if (c.size >= 2) {
+                    deletedBuiltin += c[1]
+                    builtin[c[1]]?.let { entries.remove(it) }
+                }
                 "B" -> if (c.size >= 6) builtin[c[1]]?.let { e ->
                     val extra = c[2].split(' ').filter { it.isNotEmpty() }
                     // 7列目：外した最初からの読み
@@ -113,6 +122,7 @@ class UserDictionary {
     }
 
     fun serialize(): String = buildString {
+        for (w in deletedBuiltin) append("D\t").append(Tsv.escape(w)).append('\n')
         for (e in entries) {
             val cols = if (e.builtin) {
                 val extra = e.readings.filter { it !in e.builtinReadings }
@@ -156,6 +166,13 @@ class UserDictionary {
         if (e.builtin) return false
         invalidate()
         return entries.remove(e)
+    }
+
+    /** 完全に削除する（最初から入っている項目も。一覧からも消え、戻せない）。 */
+    fun delete(e: DictEntry) {
+        if (e.builtin && e.group == DictGroup.KAOMOJI) deletedBuiltin += e.word
+        entries.remove(e)
+        invalidate()
     }
 
     fun find(word: String, group: DictGroup): DictEntry? = entries.firstOrNull { it.word == word && it.group == group }
