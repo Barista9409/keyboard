@@ -57,4 +57,19 @@ class NextWordTest {
         assertTrue(h.list().isEmpty()) // 学習からも消える
         assertTrue(CandidateEngine.hasEmoji("(^^)🌸") && !CandidateEngine.hasEmoji("★♪(^^)"))
     }
+
+    @Test
+    fun removeReadingIsSaved() {
+        val d = UserDictionary()
+        d.loadBuiltinKaomoji("# x\n(^^)\tわら にこ\t笑\tx\n")
+        d.add("山田", listOf("やまだ", "にこ"), DictGroup.NORMAL)
+        assertEquals(2, d.removeReading("にこ"))
+        val d2 = UserDictionary().apply {
+            loadBuiltinKaomoji("# x\n(^^)\tわら にこ\t笑\tx\n")
+            loadUserData(d.serialize())
+        }
+        assertTrue(d2.kaomojiFor("にこ").isEmpty())
+        assertEquals(listOf("(^^)"), d2.kaomojiFor("わら"))
+        assertEquals(listOf("やまだ"), d2.find("山田", DictGroup.NORMAL)!!.readings)
+    }
 }

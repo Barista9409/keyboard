@@ -93,7 +93,9 @@ class UserDictionary {
                 // 最初から入っている項目への変更
                 "B" -> if (c.size >= 6) builtin[c[1]]?.let { e ->
                     val extra = c[2].split(' ').filter { it.isNotEmpty() }
-                    e.readings = (e.builtinReadings + extra).distinct()
+                    // 7列目：外した最初からの読み
+                    val removed = c.getOrNull(6).orEmpty().split(' ').filter { it.isNotEmpty() }.toSet()
+                    e.readings = (e.builtinReadings.filter { it !in removed } + extra).distinct()
                     e.hidden = c[3] == "1"
                     e.count = c[4].toIntOrNull() ?: 0
                     e.favorite = c[5] == "1"
@@ -107,8 +109,9 @@ class UserDictionary {
         for (e in entries) {
             val cols = if (e.builtin) {
                 val extra = e.readings.filter { it !in e.builtinReadings }
-                if (!e.hidden && e.count == 0 && !e.favorite && extra.isEmpty()) continue
-                listOf("B", e.word, extra.joinToString(" "), flag(e.hidden), e.count.toString(), flag(e.favorite))
+                val removed = e.builtinReadings.filter { it !in e.readings }
+                if (!e.hidden && e.count == 0 && !e.favorite && extra.isEmpty() && removed.isEmpty()) continue
+                listOf("B", e.word, extra.joinToString(" "), flag(e.hidden), e.count.toString(), flag(e.favorite), removed.joinToString(" "))
             } else {
                 listOf("W", e.word, e.readings.joinToString(" "), e.group.name, e.category, flag(e.hidden), e.count.toString(), flag(e.favorite), e.order.toString())
             }
@@ -124,6 +127,19 @@ class UserDictionary {
         entries += e
         invalidate()
         return e
+    }
+
+    /** 読み reading を、targets（なければ全部の項目）から外す。外した項目の数を返す。 */
+    fun removeReading(reading: String, targets: Collection<DictEntry>? = null): Int {
+        var n = 0
+        for (e in targets ?: entries) {
+            if (reading in e.readings) {
+                e.readings = e.readings.filter { it != reading }
+                n++
+            }
+        }
+        if (n > 0) invalidate()
+        return n
     }
 
     /** 自分で登録した項目を消す。最初から入っている項目は消せない（false）。 */

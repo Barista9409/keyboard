@@ -131,6 +131,7 @@ class DictionaryActivity : Activity() {
         deleteButton = Button(this).apply { text = "選んだ 0 件を消す"; setOnClickListener { deleteChosen() } }
         act.addView(deleteButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "表示に戻す"; setOnClickListener { unhideChosen() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
+        act.addView(Button(this).apply { text = "読みを外す"; setOnClickListener { removeReadingDialog() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         onlyChosenButton = Button(this).apply { text = "選んだものだけ表示"; setOnClickListener { toggleOnlyChosen() } }
         act.addView(onlyChosenButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         act.addView(Button(this).apply { text = "やめる"; setOnClickListener { setSelecting(false) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -437,6 +438,25 @@ class DictionaryActivity : Activity() {
         chosen += list
         updateChosen()
         toast(if (list.isEmpty()) "非表示の項目はありません" else "非表示を ${list.size} 件選びました。「表示に戻す」で戻せます")
+    }
+
+    /** 読みを外す：選んだ項目（選んでいなければ今のグループ全部）から、入れた読みを外す。 */
+    private fun removeReadingDialog() {
+        val input = EditText(this).apply { hint = "外す読み（例：にこ）"; setSingleLine() }
+        val targets = chosen.toList().ifEmpty { dict.entries(group) }
+        AlertDialog.Builder(this)
+            .setTitle(if (chosen.isEmpty()) "「${group.label}」の全部から読みを外す" else "選んだ ${chosen.size} 件から読みを外す")
+            .setView(input)
+            .setPositiveButton("外す") { _, _ ->
+                val r = input.text.toString().trim()
+                if (r.isEmpty()) return@setPositiveButton
+                val n = dict.removeReading(r, targets)
+                toast(if (n == 0) "「$r」の読みはありませんでした" else "$n 件から「$r」を外しました")
+                setSelecting(false)
+                changed()
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
     }
 
     /** 選んだ非表示の項目を表示に戻す。 */

@@ -146,6 +146,13 @@ object Engine {
             CrashLog.note(app, "記号の辞書を読めません", e)
             null
         }
+        // 一度だけ：自分で登録・取り込みした項目からも「にこ」「えがお」「かおもじ」の読みを外す（v0.9.8）
+        val prefs = app.getSharedPreferences("engine_migrations", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("drop_common_kaomoji_readings", false)) {
+            listOf("にこ", "えがお", "かおもじ").forEach { d.removeReading(it) }
+            prefs.edit().putBoolean("drop_common_kaomoji_readings", true).apply()
+            main.post { saveNow() }
+        }
         d.kaomojiFor("") // 索引を裏で作っておく
         d.kaomojiCategories
         main.post {

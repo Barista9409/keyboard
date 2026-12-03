@@ -80,7 +80,11 @@ GIST_CATEGORY = {
 }
 
 # 全ての顔文字に付ける読み
-COMMON_READINGS = ["かおもじ"]
+# どの顔文字にも付ける読み（なし。「かおもじ」は候補が何万件も出るだけなのでやめた）
+COMMON_READINGS = []
+
+# 付けない読み（使う人の希望で外した。多すぎて候補が埋まるため）
+EXCLUDED_READINGS = {"にこ", "えがお", "かおもじ"}
 
 MOZC_CATEGORY = {
     "SMILE": "笑顔",
@@ -312,6 +316,7 @@ def main():
                 readings = list(dict.fromkeys(e["official"] + words + COMMON_READINGS))
             else:
                 readings = list(dict.fromkeys(words + e["readings"] + COMMON_READINGS))
+            readings = [r for r in readings if r not in EXCLUDED_READINGS]
             f.write("\t".join([e["value"], " ".join(readings), e["category"], ",".join(e["sources"])]) + "\n")
 
     counts = {c: sum(1 for e in rows if e["category"] == c) for c in CATEGORIES}
