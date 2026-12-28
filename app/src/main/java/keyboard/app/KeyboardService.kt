@@ -322,6 +322,9 @@ class KeyboardService : InputMethodService(), KeyboardView.Listener, ItemPanel.L
             return
         }
         commitPending()
+        // かなの入力中に横向きの A B C D を押したとき：確定で出た「次の言葉」と、確定の取り消しをやめる
+        dropNext()
+        forgetCommit()
         currentInputConnection?.commitText(text, 1)
         refresh()
     }

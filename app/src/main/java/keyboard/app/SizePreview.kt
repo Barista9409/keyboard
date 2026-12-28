@@ -79,6 +79,11 @@ class ScreenPreviewView(context: Context, private val landscape: Boolean) : View
             val x = x0 + xs[c]
             canvas.drawRoundRect(RectF(x + gap, top + r * rowH + gap, x + colW - gap, top + (r + 1) * rowH - gap), 3 * dp, 3 * dp, fill)
         }
+        // 空いた部分の A B C D
+        if (landscape) KeyLayout.quickColumns(innerW, layout, short * k)?.let { (qx, qw) ->
+            fill.color = Theme.charKey
+            for (x in qx) canvas.drawRoundRect(RectF(x0 + x + gap, top + gap, x0 + x + qw - gap, top + rowH - gap), 3 * dp, 3 * dp, fill)
+        }
     }
 
     companion object {

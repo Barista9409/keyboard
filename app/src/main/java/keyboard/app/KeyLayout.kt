@@ -100,6 +100,12 @@ object KeyLayout {
     /** 横向き：1列の幅（画面の短い辺に対する割合）。縦向きのキーとほぼ同じ実寸。 */
     const val LANDSCAPE_COL_RATIO = 0.21f
 
+    /** 横向きの空いた部分に出す、大文字の専用キー。 */
+    private const val QUICK_LETTERS = "ABCD"
+
+    /** 専用キーの幅がこれより狭くなる画面（1列の幅に対する割合）では出さない。 */
+    private const val QUICK_MIN_RATIO = 0.45f
+
     fun keys(kind: LayoutKind): List<Key> = when (kind) {
         LayoutKind.KANA -> kanaKeys()
         LayoutKind.ALPHA -> alphaKeys()
@@ -162,6 +168,27 @@ object KeyLayout {
         keys += Key(KeySpec.Text(flick(".", up = "?")), 3, ux = 7f, uw = 1f)
         keys += Key(KeySpec.Func(Action.ENTER), 3, ux = 8f, uw = 2f)
         return keys
+    }
+
+    /** 横向きの かな・数字 で、空いた部分のいちばん上の段に並べる A B C D（⇧ に関係なくいつも大文字）。 */
+    fun quickKeys(): List<Key> = QUICK_LETTERS.mapIndexed { i, c -> Key(KeySpec.Text(flick(c.toString())), 0, i) }
+
+    /**
+     * 専用キー（A B C D）の左端の x 座標と幅。空きが狭くて置けないときは null。
+     * 分割のときは「記号」の列のとなり、まとめて中央のときは左の空きの左端から並べる。
+     */
+    fun quickColumns(width: Float, layout: LandscapeLayout, shortSide: Float): Pair<FloatArray, Float>? {
+        val n = QUICK_LETTERS.length
+        val (xs, colW) = columns(width, true, layout, shortSide)
+        val space = if (layout == LandscapeLayout.CENTER) xs[0] else width - COLS * colW
+        val w = minOf(colW, space / n)
+        if (w < colW * QUICK_MIN_RATIO) return null
+        val left = when (layout) {
+            LandscapeLayout.SPLIT_RIGHT -> colW
+            LandscapeLayout.SPLIT_LEFT -> xs[0] - n * w
+            LandscapeLayout.CENTER -> 0f
+        }
+        return FloatArray(n) { left + it * w } to w
     }
 
     /**

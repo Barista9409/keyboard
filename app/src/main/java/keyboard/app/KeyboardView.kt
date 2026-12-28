@@ -162,6 +162,9 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         }
 
     private var keys = KeyLayout.keys(kind)
+
+    /** 横向きの空いた部分に出す A B C D（出さないときは空）。 */
+    private var quickKeys = emptyList<Key>()
     private val density = resources.displayMetrics.density
     private val gap = 3f * density
     private val outerPad = 4f * density
@@ -261,6 +264,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         val innerW = if (oneHandOn) fullW * KeyLayout.ONE_HAND_RATIO else fullW
         val left = outerPad + if (oneHandOn && oneHand == OneHand.RIGHT) fullW - innerW else 0f
         val rowH = (height - outerPad * 2) / KeyLayout.ROWS
+        quickKeys = emptyList()
         if (kind == LayoutKind.ALPHA) {
             val unit = innerW / KeyLayout.ALPHA_UNITS
             for (k in keys) {
@@ -275,8 +279,14 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
                 val y = outerPad + k.row * rowH
                 k.hit.set(x, y, x + colW, y + rowH)
             }
+            if (isLandscape) KeyLayout.quickColumns(innerW, landscapeLayout, minOf(sw, sh).toFloat())?.let { (qx, qw) ->
+                quickKeys = KeyLayout.quickKeys().onEach { k ->
+                    val x = left + qx[k.col]
+                    k.hit.set(x, outerPad, x + qw, outerPad + rowH)
+                }
+            }
         }
-        for (k in keys) {
+        for (k in keys + quickKeys) {
             k.rect.set(k.hit.left + gap, k.hit.top + gap, k.hit.right - gap, k.hit.bottom - gap)
             // 端のキーは外側の余白もタッチ範囲に含める
             if (k.row == 0) k.hit.top = 0f
@@ -290,6 +300,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
         canvas.drawColor(Theme.background)
         iconPaint.color = Theme.text
         for (k in keys) drawKey(canvas, k, press?.key === k)
+        for (k in quickKeys) drawKey(canvas, k, press?.key === k)
     }
 
     private fun drawKey(canvas: Canvas, k: Key, pressed: Boolean) {
@@ -421,6 +432,7 @@ class KeyboardView(context: Context, private val listener: Listener) : View(cont
     // ---- タッチ ----
 
     private fun keyAt(x: Float, y: Float): Key? = keys.firstOrNull { it.hit.contains(x, y) }
+        ?: quickKeys.firstOrNull { it.hit.contains(x, y) }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
